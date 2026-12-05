@@ -39,11 +39,24 @@ button.ghost{background:transparent;color:var(--teal);border:1px solid var(--tea
 #st{font-size:.85rem;color:#4d6b6a;margin-top:6px}
 #go{width:100%;margin-top:14px;padding:14px}
 #go:disabled{background:var(--line);color:#4d6b6a;cursor:not-allowed}
+.player{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px}
+.player select{width:100%}
+[hidden]{display:none!important}
+#login{display:grid;gap:10px;margin-top:40px}
+#login input{width:100%}
 @media (prefers-reduced-motion:no-preference){.ring{transition:background .3s}}
 </style>
 </head>
 <body>
 <main>
+ <section id="login" hidden>
+  <h1>تسجيل الدخول</h1>
+  <input id="em" type="email" placeholder="الإيميل" autocomplete="username">
+  <input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password">
+  <button id="lgo">دخول</button>
+  <p id="lerr" style="color:#a33"></p>
+ </section>
+ <div id="app">
  <h1 id="title">حفظ ربعًا ربعًا</h1>
  <p class="sub" id="range"></p>
  <div class="row" style="justify-content:flex-start">
@@ -60,8 +73,21 @@ button.ghost{background:transparent;color:var(--teal);border:1px solid var(--tea
  </div>
  <p class="sub" id="pagesToday" style="text-align:center;margin-top:10px"></p>
 
- <h2>استماع هذا الأسبوع</h2>
- <label>القارئ: <select id="reciter"></select></label>
+ <h2>استماع</h2>
+ <div class="player">
+  <select id="seg" aria-label="المقطع"></select>
+  <div class="row" style="justify-content:flex-start">
+   <button id="pl">▶ استماع</button>
+   <label><input type="checkbox" id="loop"> كرّري المقطع</label>
+  </div>
+  <div class="row" style="justify-content:flex-start">
+   <label>القارئ: <select id="reciter"></select></label>
+   <label>السرعة: <select id="speed"></select></label>
+  </div>
+ </div>
+
+ <h2>تسميع هذا الأسبوع</h2>
+ <p class="sub">دائرة ✓ = سمّعتِ بنفسك، بغض النظر عن الاستماع.</p>
  <div class="list" id="listen" style="margin-top:10px"></div>
  <button id="go"></button>
 
@@ -72,6 +98,8 @@ button.ghost{background:transparent;color:var(--teal);border:1px solid var(--tea
   <div><b id="done">٠</b>وحدات مكتملة</div>
  </div>
  <p id="st"></p>
+ <button class="ghost" id="out" hidden style="margin-top:16px">تسجيل الخروج</button>
+ </div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -90,6 +118,7 @@ const f = n => Number(n).toLocaleString('ar-EG');
 const today = () => new Date().toLocaleDateString('en-CA');
 const LS = 'quran-game-v1', LSD = 'quran-division-v2';
 const sb = (SB_URL && SB_KEY && window.supabase) ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+let UID = null;
 let D = null; // {units, pages, names}
 let S = {unit: 1, size: 2, goal: 10, weekStart: today(), listened: {}, done: 0, reps: {}};
 const audio = new Audio(); let playing = null;
@@ -98,15 +127,16 @@ function status(t){ $('st').textContent = t || ''; }
 function saveLocal(){ localStorage.setItem(LS, JSON.stringify(S)); }
 async function save(){
   saveLocal();
-  if(!sb) return;
+  if(!sb || !UID) return;
   const t = today(), r = S.reps[t] || {count: 0, goal: S.goal};
-  const a = await sb.from('quran_plan').upsert({id: 1, unit: S.unit, goal: S.goal, week_start: S.weekStart, listened: S.listened, done: S.done, unit_size: S.size});
-  const b = await sb.from('quran_reps').upsert({day: t, unit: S.unit, count: r.count, goal: r.goal});
+  const a = await sb.from('quran_plan').upsert({user_id: UID, unit: S.unit, goal: S.goal, week_start: S.weekStart, listened: S.listened, done: S.done, unit_size: S.size}, {onConflict: 'user_id'});
+  const b = await sb.from('quran_reps').upsert({user_id: UID, day: t, unit: S.unit, count: r.count, goal: r.goal}, {onConflict: 'user_id,day'});
   if(a.error || b.error) status('تعذّر الحفظ في السحابة: ' + (a.error || b.error).message);
 }
 async function pull(){
   if(!sb) return;
-  const p = await sb.from('quran_plan').select('*').eq('id', 1).maybeSingle();
+  const p = await sb.from('quran_plan').select('*').maybeSingle();
+  if(p.error) throw p.error;
   if(p.data) S = {...S, unit: p.data.unit, size: p.data.unit_size || 2, goal: p.data.goal, weekStart: p.data.week_start, listened: p.data.listened || {}, done: p.data.done || 0};
   const r = await sb.from('quran_reps').select('*');
   if(r.data) r.data.forEach(x => S.reps[x.day] = {count: x.count, goal: x.goal, unit: x.unit});
@@ -160,12 +190,24 @@ function play(it){
   if(playing === it.k){ audio.pause(); playing = null; return render(); }
   playing = it.k; let n = it.r[0];
   const go = () => { const rc = RECITERS[S.reciter] ? S.reciter : 'ar.husary';
-    audio.src = `https://cdn.islamic.network/quran/audio/${RECITERS[rc][1]}/${rc}/${n}.mp3`; audio.play().catch(() => { status('تعذّر تشغيل الصوت'); playing = null; render(); }); };
+    audio.src = `https://cdn.islamic.network/quran/audio/${RECITERS[rc][1]}/${rc}/${n}.mp3`; audio.defaultPlaybackRate = audio.playbackRate = S.speed || 1; audio.play().catch(() => { status('تعذّر تشغيل الصوت'); playing = null; render(); }); };
   audio.onended = () => {
-    if(n >= it.r[1]){ playing = null; markListen(it.k, true); return; }
+    if(n >= it.r[1]){ if($('loop').checked){ n = it.r[0]; return go(); } playing = null; render(); return; }
     n++; go();
   };
   status(''); go(); render();
+}
+function showLogin(){
+  $('app').hidden = true; $('login').hidden = false;
+  return new Promise(res => {
+    $('pw').onkeydown = e => { if(e.key === 'Enter') $('lgo').click(); };
+    $('lgo').onclick = async () => {
+      $('lerr').textContent = '';
+      const {data, error} = await sb.auth.signInWithPassword({email: $('em').value.trim(), password: $('pw').value});
+      if(error) return $('lerr').textContent = 'تعذّر الدخول: ' + error.message;
+      $('login').hidden = true; $('app').hidden = false; res(data.session);
+    };
+  });
 }
 function markListen(k, v){
   const l = S.listened[lk()] = S.listened[lk()] || {};
@@ -190,17 +232,20 @@ function render(){
   $('pagesToday').textContent = `${f(c * S.size * 2.5)} صفحة اليوم ≈ ${f((c * S.size * 2.5 / 20).toFixed(1))} جزء`;
   document.querySelectorAll('#goals .chip').forEach(b => b.classList.toggle('on', +b.dataset.g === S.goal));
   const l = S.listened[lk()] || {}, its = items();
+  const seg = $('seg'), prev = seg.value || 'u';
+  seg.innerHTML = ''; its.forEach(it => seg.add(new Option(it.t + (it.s ? ' — ' + it.s : ''), it.k)));
+  seg.value = its.some(i => i.k === prev) ? prev : 'u';
+  $('pl').textContent = playing === seg.value ? '❚❚ إيقاف' : '▶ استماع';
   $('listen').innerHTML = '';
   its.forEach(it => {
     const row = document.createElement('div'); row.className = 'item' + (it.sub ? ' sub2' : '');
-    row.innerHTML = `<button class="play" aria-label="تشغيل">${playing === it.k ? '❚❚' : '▶'}</button><div class="t">${it.t}<small>${it.s}</small></div><button class="ck ${l[it.k] ? 'on' : ''}" aria-label="تم الاستماع">${l[it.k] ? '✓' : ''}</button>`;
-    row.children[0].onclick = () => play(it);
-    row.children[2].onclick = () => markListen(it.k, !l[it.k]);
+    row.innerHTML = `<div class="t">${it.t}<small>${it.s}</small></div><button class="ck ${l[it.k] ? 'on' : ''}" aria-label="تم التسميع">${l[it.k] ? '✓' : ''}</button>`;
+    row.children[1].onclick = () => markListen(it.k, !l[it.k]);
     $('listen').appendChild(row);
   });
   const left = its.filter(i => !l[i.k]).length;
   $('go').disabled = left > 0;
-  $('go').textContent = left ? `باقي ${f(left)} استماعات لإنهاء الأسبوع` : (S.unit >= nUnits() ? 'ختمتِ المصحف' : 'أنهيتُ الأسبوع، الوحدة التالية');
+  $('go').textContent = left ? `باقي ${f(left)} تسميعات لإنهاء الأسبوع` : (S.unit >= nUnits() ? 'ختمتِ المصحف' : 'أنهيتُ الأسبوع، الوحدة التالية');
   let wk = 0; Object.entries(S.reps).forEach(([d, x]) => { if(d >= S.weekStart) wk += x.count; });
   $('streak').textContent = f(streak()); $('weekReps').textContent = f(wk); $('done').textContent = f(S.done);
 }
@@ -228,9 +273,19 @@ async function init(){
   Object.entries(RECITERS).forEach(([k, v]) => rs.add(new Option(v[0], k)));
   rs.value = RECITERS[S.reciter] ? S.reciter : 'ar.husary';
   rs.onchange = () => { S.reciter = rs.value; saveLocal(); audio.pause(); playing = null; render(); };
+  const sp = $('speed'); [0.75, 1, 1.25, 1.5, 1.75, 2].forEach(v => sp.add(new Option('×' + v, v)));
+  sp.value = S.speed || 1; sp.onchange = () => { S.speed = +sp.value; audio.playbackRate = S.speed; saveLocal(); };
+  $('seg').onchange = () => { audio.pause(); playing = null; render(); };
+  $('pl').onclick = () => { const it = items().find(i => i.k === $('seg').value); if(it) play(it); };
   $('rep').onclick = () => bump(1);
   $('undo').onclick = () => bump(-1);
   $('go').onclick = () => { S.done++; if(S.unit < nUnits()) S.unit++; S.weekStart = today(); fillUnits(); save(); render(); };
+  if(sb){
+    let {data: {session}} = await sb.auth.getSession();
+    if(!session) session = await showLogin();
+    UID = session.user.id; $('out').hidden = false;
+    $('out').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  }
   try { await pull(); } catch(e){ status('تعذّر الاتصال بالسحابة، العمل محلي'); }
   fillUnits(); ss.value = S.size; render();
 }
