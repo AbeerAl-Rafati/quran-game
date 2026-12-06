@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>حفظ ربعًا ربعًا</title>
-<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Amiri+Quran&family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#eaf1ef;--ink:#0f2a2e;--teal:#0d5c63;--sage:#7fb8a4;--gold:#c9962b;--line:#cfdcd8;--card:#f8fbfa;color-scheme:light}
 *{box-sizing:border-box}
@@ -41,6 +41,11 @@ button.ghost{background:transparent;color:var(--teal);border:1px solid var(--tea
 #go:disabled{background:var(--line);color:#4d6b6a;cursor:not-allowed}
 .player{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:10px}
 .player select{width:100%}
+.mushaf{font-family:'Amiri Quran','Amiri',serif;font-size:1.7rem;line-height:2.5;text-align:justify;max-height:70vh;overflow:auto}
+.mushaf.blur{filter:blur(9px);cursor:pointer;user-select:none}
+.mushaf .sh{text-align:center;color:var(--teal);font-weight:700;margin:10px 0}
+.mushaf .pg{text-align:center;color:#4d6b6a;font-family:'Readex Pro',sans-serif;font-size:.8rem;margin:14px 0 4px;border-top:1px solid var(--line);padding-top:6px}
+.view{padding:6px 10px;font-size:.85rem}
 [hidden]{display:none!important}
 #login{display:grid;gap:10px;margin-top:40px}
 #login input{width:100%}
@@ -78,6 +83,7 @@ button.ghost{background:transparent;color:var(--teal);border:1px solid var(--tea
   <select id="seg" aria-label="المقطع"></select>
   <div class="row" style="justify-content:flex-start">
    <button id="pl">▶ استماع</button>
+   <button class="ghost" id="pv">عرض النص</button>
    <label><input type="checkbox" id="loop"> كرّري المقطع</label>
   </div>
   <div class="row" style="justify-content:flex-start">
@@ -85,6 +91,15 @@ button.ghost{background:transparent;color:var(--teal);border:1px solid var(--tea
    <label>السرعة: <select id="speed"></select></label>
   </div>
  </div>
+
+ <section id="viewer" class="player" hidden>
+  <div class="row" style="justify-content:space-between"><b id="vt"></b><button class="ghost" id="vx">إغلاق</button></div>
+  <div class="row" style="justify-content:flex-start">
+   <button class="chip" id="vh">غطّي النص للتسميع</button>
+   <button class="chip" id="vp">A+</button><button class="chip" id="vm">A−</button>
+  </div>
+  <div id="vb" class="mushaf"></div>
+ </section>
 
  <h2>تسميع هذا الأسبوع</h2>
  <p class="sub">دائرة ✓ = سمّعتِ بنفسك، بغض النظر عن الاستماع.</p>
@@ -209,6 +224,36 @@ function showLogin(){
     };
   });
 }
+const PC = {};
+async function pageAyahs(n){
+  if(PC[n]) return PC[n];
+  const c = localStorage.getItem('qp' + n);
+  if(c) return PC[n] = JSON.parse(c);
+  const res = await fetch(`https://api.alquran.cloud/v1/page/${n}/quran-uthmani`);
+  if(!res.ok) throw new Error('تعذّر تحميل الصفحة ' + n);
+  const a = (await res.json()).data.ayahs.map(x => [x.number, x.numberInSurah, x.surah.number, x.text]);
+  try { localStorage.setItem('qp' + n, JSON.stringify(a)); } catch(e){}
+  return PC[n] = a;
+}
+async function openViewer(it){
+  const v = $('viewer'), vb = $('vb');
+  v.hidden = false; $('vt').textContent = it.t + (it.s ? ' — ' + it.s : ''); vb.classList.remove('blur');
+  vb.textContent = 'جارٍ التحميل...'; v.scrollIntoView({behavior: 'smooth', block: 'start'});
+  const pages = Object.entries(D.pages).filter(([, r]) => r[0] <= it.r[1] && r[1] >= it.r[0]).map(x => +x[0]).sort((a, b) => a - b);
+  try {
+    const data = await Promise.all(pages.map(pageAyahs));
+    let h = '';
+    pages.forEach((pg, i) => {
+      h += `<div class="pg">صفحة ${f(pg)}</div>`;
+      data[i].forEach(a => {
+        if(a[0] < it.r[0] || a[0] > it.r[1]) return;
+        if(a[1] === 1) h += `<div class="sh">${sn(a[2])}</div>`;
+        h += `${a[3]} ﴿${f(a[1])}﴾ `;
+      });
+    });
+    vb.innerHTML = h;
+  } catch(e){ vb.textContent = e.message + '، تأكدي من الإنترنت.'; }
+}
 function markListen(k, v){
   const l = S.listened[lk()] = S.listened[lk()] || {};
   if(v) l[k] = 1; else delete l[k];
@@ -239,8 +284,9 @@ function render(){
   $('listen').innerHTML = '';
   its.forEach(it => {
     const row = document.createElement('div'); row.className = 'item' + (it.sub ? ' sub2' : '');
-    row.innerHTML = `<div class="t">${it.t}<small>${it.s}</small></div><button class="ck ${l[it.k] ? 'on' : ''}" aria-label="تم التسميع">${l[it.k] ? '✓' : ''}</button>`;
-    row.children[1].onclick = () => markListen(it.k, !l[it.k]);
+    row.innerHTML = `<div class="t">${it.t}<small>${it.s}</small></div><button class="ghost view">عرض</button><button class="ck ${l[it.k] ? 'on' : ''}" aria-label="تم التسميع">${l[it.k] ? '✓' : ''}</button>`;
+    row.children[1].onclick = () => openViewer(it);
+    row.children[2].onclick = () => markListen(it.k, !l[it.k]);
     $('listen').appendChild(row);
   });
   const left = its.filter(i => !l[i.k]).length;
@@ -277,6 +323,13 @@ async function init(){
   sp.value = S.speed || 1; sp.onchange = () => { S.speed = +sp.value; audio.playbackRate = S.speed; saveLocal(); };
   $('seg').onchange = () => { audio.pause(); playing = null; render(); };
   $('pl').onclick = () => { const it = items().find(i => i.k === $('seg').value); if(it) play(it); };
+  let fs = 1.7;
+  $('vx').onclick = () => { $('viewer').hidden = true; };
+  $('vh').onclick = () => $('vb').classList.toggle('blur');
+  $('vb').onclick = () => $('vb').classList.remove('blur');
+  $('vp').onclick = () => { fs = Math.min(3, fs + 0.15); $('vb').style.fontSize = fs + 'rem'; };
+  $('vm').onclick = () => { fs = Math.max(1.1, fs - 0.15); $('vb').style.fontSize = fs + 'rem'; };
+  $('pv').onclick = () => { const it = items().find(i => i.k === $('seg').value); if(it) openViewer(it); };
   $('rep').onclick = () => bump(1);
   $('undo').onclick = () => bump(-1);
   $('go').onclick = () => { S.done++; if(S.unit < nUnits()) S.unit++; S.weekStart = today(); fillUnits(); save(); render(); };
