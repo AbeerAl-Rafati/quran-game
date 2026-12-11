@@ -65,7 +65,7 @@ button.ghost{background:transparent;color:var(--teal);border:1px solid var(--tea
  <h1 id="title">حفظ ربعًا ربعًا</h1>
  <p class="sub" id="range"></p>
  <div class="row" style="justify-content:flex-start">
-  <label>حجم الوحدة: <select id="sizeSel"><option value="2">ربع جزء (٥ صفحات)</option><option value="4">حزب (١٠ صفحات)</option><option value="8">جزء (٢٠ صفحة)</option></select></label>
+  <label>حجم الوحدة: <select id="sizeSel"><option value="0">سورة سورة</option><option value="2">ربع جزء (٥ صفحات)</option><option value="4">حزب (١٠ صفحات)</option><option value="8">جزء (٢٠ صفحة)</option></select></label>
   <label>ابدئي من: <select id="unitSel"></select></label>
  </div>
 
@@ -131,7 +131,7 @@ const RECITERS = {
 const $ = id => document.getElementById(id);
 const f = n => Number(n).toLocaleString('ar-EG');
 const today = () => new Date().toLocaleDateString('en-CA');
-const LS = 'quran-game-v1', LSD = 'quran-division-v2';
+const LS = 'quran-game-v1', LSD = 'quran-division-v3';
 const sb = (SB_URL && SB_KEY && window.supabase) ? window.supabase.createClient(SB_URL, SB_KEY) : null;
 let UID = null;
 let D = null; // {units, pages, names}
@@ -152,7 +152,7 @@ async function pull(){
   if(!sb) return;
   const p = await sb.from('quran_plan').select('*').maybeSingle();
   if(p.error) throw p.error;
-  if(p.data) S = {...S, unit: p.data.unit, size: p.data.unit_size || 2, goal: p.data.goal, weekStart: p.data.week_start, listened: p.data.listened || {}, done: p.data.done || 0};
+  if(p.data) S = {...S, unit: p.data.unit, size: p.data.unit_size ?? 2, goal: p.data.goal, weekStart: p.data.week_start, listened: p.data.listened || {}, done: p.data.done || 0};
   const r = await sb.from('quran_reps').select('*');
   if(r.data) r.data.forEach(x => S.reps[x.day] = {count: x.count, goal: x.goal, unit: x.unit});
   saveLocal();
@@ -175,7 +175,8 @@ async function loadDivision(){
   }));
   const qs = q.map(x => ({p: [x.from, x.to, x.sS, x.sA, x.eS, x.eA], pg: [...x.pg]}));
   const names = surahs.map(s => s.name.replace(/^سُورَةُ\s*/, ''));
-  const out = {qs, pages, names};
+  const sur = surahs.map(x => [x.ayahs[0].number, x.ayahs[x.ayahs.length - 1].number, x.ayahs[0].page, x.ayahs[x.ayahs.length - 1].page]);
+  const out = {qs, pages, names, sur};
   localStorage.setItem(LSD, JSON.stringify(out));
   status('');
   return out;
@@ -183,11 +184,16 @@ async function loadDivision(){
 
 const sn = n => D.names[n - 1];
 const lbl = x => `من ${sn(x[2])} ${f(x[3])} إلى ${sn(x[4])} ${f(x[5])}`;
-const sizeWord = {2: 'الربع', 4: 'الحزب', 8: 'الجزء'};
-const nUnits = () => 240 / S.size;
+const sizeWord = {0: 'السورة', 2: 'الربع', 4: 'الحزب', 8: 'الجزء'};
+const nUnits = () => S.size ? 240 / S.size : 114;
 const lk = () => S.size + ':' + S.unit;
-const unitName = u => S.size === 8 ? `جزء ${f(u)}` : S.size === 4 ? `حزب ${f(u)}` : `جزء ${f(Math.floor((u-1)/4)+1)} · ربع ${f((u-1)%4+1)}`;
+const unitName = u => S.size === 0 ? 'سورة ' + sn(u) : S.size === 8 ? `جزء ${f(u)}` : S.size === 4 ? `حزب ${f(u)}` : `جزء ${f(Math.floor((u-1)/4)+1)} · ربع ${f((u-1)%4+1)}`;
 function curUnit(){
+  if(S.size === 0){
+    const [a, b, p1, p2] = D.sur[S.unit - 1], pg = [];
+    for(let g = p1; g <= p2; g++) pg.push(g);
+    return {p: [], pg, whole: [a, b], text: `سورة ${sn(S.unit)} (${f(b - a + 1)} آية)`};
+  }
   const parts = D.qs.slice((S.unit - 1) * S.size, S.unit * S.size), L = parts[parts.length - 1].p, F = parts[0].p;
   return {p: parts.map(x => x.p), pg: [...new Set(parts.flatMap(x => x.pg))].sort((a, b) => a - b), whole: [F[0], L[1]], text: lbl([0,0,F[2],F[3],L[4],L[5]])};
 }
@@ -274,7 +280,7 @@ function render(){
   $('range').textContent = curUnit().text;
   $('cnt').textContent = f(c); $('of').textContent = 'من ' + f(S.goal);
   $('ring').style.setProperty('--p', Math.min(100, c / S.goal * 100));
-  $('pagesToday').textContent = `${f(c * S.size * 2.5)} صفحة اليوم ≈ ${f((c * S.size * 2.5 / 20).toFixed(1))} جزء`;
+  $('pagesToday').textContent = `${f(c * (S.size ? S.size * 2.5 : curUnit().pg.length))} صفحة اليوم ≈ ${f((c * (S.size ? S.size * 2.5 : curUnit().pg.length) / 20).toFixed(1))} جزء`;
   document.querySelectorAll('#goals .chip').forEach(b => b.classList.toggle('on', +b.dataset.g === S.goal));
   const l = S.listened[lk()] || {}, its = items();
   const seg = $('seg'), prev = seg.value || 'u';
@@ -309,7 +315,10 @@ async function init(){
   const fillUnits = () => { sel.innerHTML = ''; for(let u = 1; u <= nUnits(); u++) sel.add(new Option(unitName(u), u)); sel.value = S.unit; };
   window.fillUnits = fillUnits; fillUnits();
   const ss = $('sizeSel');
-  ss.onchange = () => { const q0 = (S.unit - 1) * S.size; S.size = +ss.value; S.unit = Math.floor(q0 / S.size) + 1; S.weekStart = today(); fillUnits(); save(); render(); };
+  ss.onchange = () => {
+    const ay = S.size ? D.qs[(S.unit - 1) * S.size].p[0] : D.sur[S.unit - 1][0];
+    S.size = +ss.value;
+    S.unit = S.size ? Math.floor(D.qs.findIndex(x => x.p[0] <= ay && ay <= x.p[1]) / S.size) + 1 : D.sur.findIndex(x => x[0] <= ay && ay <= x[1]) + 1; S.weekStart = today(); fillUnits(); save(); render(); };
   sel.onchange = () => { S.unit = +sel.value; S.weekStart = today(); save(); render(); };
   [8, 10, 12].forEach(g => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = f(g); b.dataset.g = g; b.onclick = () => { S.goal = g; save(); render(); }; $('goals').appendChild(b); });
   const o = document.createElement('input'); o.type = 'number'; o.min = 1; o.placeholder = 'آخر'; o.style.width = '70px';
