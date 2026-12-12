@@ -252,11 +252,12 @@ async function wake(on){
 }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && !$('viewer').hidden) wake(true); });
 let lastIt = null;
-async function openViewer(it){
+const refreshViewer = it => { if(!$('viewer').hidden){ const x = it || items()[0]; if(x) openViewer(x, true); } };
+async function openViewer(it, keep){
   lastIt = it;
   const v = $('viewer'), vb = $('vb');
   v.hidden = false; wake(true); $('vt').textContent = it.t + (it.s ? ' — ' + it.s : ''); vb.classList.remove('blur');
-  vb.textContent = 'جارٍ التحميل...'; v.scrollIntoView({behavior: 'smooth', block: 'start'});
+  vb.textContent = 'جارٍ التحميل...'; if(!keep) v.scrollIntoView({behavior: 'smooth', block: 'start'});
   const pages = Object.entries(D.pages).filter(([, r]) => r[0] <= it.r[1] && r[1] >= it.r[0]).map(x => +x[0]).sort((a, b) => a - b);
   if(S.src === 'img' && sb){
     const paths = pages.map(g => String(g).padStart(3, '0') + '.webp');
@@ -337,8 +338,8 @@ async function init(){
   ss.onchange = () => {
     const ay = S.size ? D.qs[(S.unit - 1) * S.size].p[0] : D.sur[S.unit - 1][0];
     S.size = +ss.value;
-    S.unit = S.size ? Math.floor(D.qs.findIndex(x => x.p[0] <= ay && ay <= x.p[1]) / S.size) + 1 : D.sur.findIndex(x => x[0] <= ay && ay <= x[1]) + 1; S.weekStart = today(); fillUnits(); save(); render(); };
-  sel.onchange = () => { S.unit = +sel.value; S.weekStart = today(); save(); render(); };
+    S.unit = S.size ? Math.floor(D.qs.findIndex(x => x.p[0] <= ay && ay <= x.p[1]) / S.size) + 1 : D.sur.findIndex(x => x[0] <= ay && ay <= x[1]) + 1; S.weekStart = today(); fillUnits(); save(); render(); refreshViewer(); };
+  sel.onchange = () => { S.unit = +sel.value; S.weekStart = today(); save(); render(); refreshViewer(); };
   [8, 10, 12].forEach(g => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = f(g); b.dataset.g = g; b.onclick = () => { S.goal = g; save(); render(); }; $('goals').appendChild(b); });
   const o = document.createElement('input'); o.type = 'number'; o.min = 1; o.placeholder = 'آخر'; o.style.width = '70px';
   o.onchange = () => { if(+o.value > 0){ S.goal = +o.value; save(); render(); } };
@@ -349,7 +350,7 @@ async function init(){
   rs.onchange = () => { S.reciter = rs.value; saveLocal(); audio.pause(); playing = null; render(); };
   const sp = $('speed'); [0.75, 1, 1.25, 1.5, 1.75, 2].forEach(v => sp.add(new Option('×' + v, v)));
   sp.value = S.speed || 1; sp.onchange = () => { S.speed = +sp.value; audio.playbackRate = S.speed; saveLocal(); };
-  $('seg').onchange = () => { audio.pause(); playing = null; render(); };
+  $('seg').onchange = () => { audio.pause(); playing = null; render(); refreshViewer(items().find(i => i.k === $('seg').value)); };
   $('pl').onclick = () => { const it = items().find(i => i.k === $('seg').value); if(it) play(it); };
   const vs = $('vsrc'); if(!sb) vs.querySelector('[value=img]').disabled = true;
   vs.value = (S.src === 'img' && sb) ? 'img' : 'txt';
@@ -363,7 +364,7 @@ async function init(){
   $('pv').onclick = () => { const it = items().find(i => i.k === $('seg').value); if(it) openViewer(it); };
   $('rep').onclick = () => bump(1);
   $('undo').onclick = () => bump(-1);
-  $('go').onclick = () => { S.done++; if(S.unit < nUnits()) S.unit++; S.weekStart = today(); fillUnits(); save(); render(); };
+  $('go').onclick = () => { S.done++; if(S.unit < nUnits()) S.unit++; S.weekStart = today(); fillUnits(); save(); render(); refreshViewer(); };
   if(sb){
     let {data: {session}} = await sb.auth.getSession();
     if(!session) session = await showLogin();
