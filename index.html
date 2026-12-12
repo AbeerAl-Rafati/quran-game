@@ -243,11 +243,19 @@ async function pageAyahs(n){
   try { localStorage.setItem('qp' + n, JSON.stringify(a)); } catch(e){}
   return PC[n] = a;
 }
+let wl = null;
+async function wake(on){
+  try {
+    if(on){ if('wakeLock' in navigator && !wl){ wl = await navigator.wakeLock.request('screen'); wl.onrelease = () => { wl = null; }; } }
+    else if(wl){ await wl.release(); wl = null; }
+  } catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && !$('viewer').hidden) wake(true); });
 let lastIt = null;
 async function openViewer(it){
   lastIt = it;
   const v = $('viewer'), vb = $('vb');
-  v.hidden = false; $('vt').textContent = it.t + (it.s ? ' — ' + it.s : ''); vb.classList.remove('blur');
+  v.hidden = false; wake(true); $('vt').textContent = it.t + (it.s ? ' — ' + it.s : ''); vb.classList.remove('blur');
   vb.textContent = 'جارٍ التحميل...'; v.scrollIntoView({behavior: 'smooth', block: 'start'});
   const pages = Object.entries(D.pages).filter(([, r]) => r[0] <= it.r[1] && r[1] >= it.r[0]).map(x => +x[0]).sort((a, b) => a - b);
   if(S.src === 'img' && sb){
@@ -347,7 +355,7 @@ async function init(){
   vs.value = (S.src === 'img' && sb) ? 'img' : 'txt';
   vs.onchange = () => { S.src = vs.value; saveLocal(); if(lastIt) openViewer(lastIt); };
   let fs = 1.7;
-  $('vx').onclick = () => { $('viewer').hidden = true; };
+  $('vx').onclick = () => { $('viewer').hidden = true; wake(false); };
   $('vh').onclick = () => $('vb').classList.toggle('blur');
   $('vb').onclick = () => $('vb').classList.remove('blur');
   $('vp').onclick = () => { fs = Math.min(3, fs + 0.15); $('vb').style.fontSize = fs + 'rem'; };
