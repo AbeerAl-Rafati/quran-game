@@ -46,6 +46,7 @@ button.ghost{background:transparent;color:var(--teal);border:1px solid var(--tea
 .mushaf .sh{text-align:center;color:var(--teal);font-weight:700;margin:10px 0}
 .mushaf .pg{text-align:center;color:#4d6b6a;font-family:'Readex Pro',sans-serif;font-size:.8rem;margin:14px 0 4px;border-top:1px solid var(--line);padding-top:6px}
 .view{padding:6px 10px;font-size:.85rem}
+.mushaf img{width:100%;display:block;border-radius:6px;margin:4px 0 10px}
 [hidden]{display:none!important}
 #login{display:grid;gap:10px;margin-top:40px}
 #login input{width:100%}
@@ -95,6 +96,7 @@ button.ghost{background:transparent;color:var(--teal);border:1px solid var(--tea
  <section id="viewer" class="player" hidden>
   <div class="row" style="justify-content:space-between"><b id="vt"></b><button class="ghost" id="vx">إغلاق</button></div>
   <div class="row" style="justify-content:flex-start">
+   <select id="vsrc" aria-label="المصدر"><option value="txt">النص</option><option value="img">المصحف الموضوعي (صور)</option></select>
    <button class="chip" id="vh">غطّي النص للتسميع</button>
    <button class="chip" id="vp">A+</button><button class="chip" id="vm">A−</button>
   </div>
@@ -241,11 +243,20 @@ async function pageAyahs(n){
   try { localStorage.setItem('qp' + n, JSON.stringify(a)); } catch(e){}
   return PC[n] = a;
 }
+let lastIt = null;
 async function openViewer(it){
+  lastIt = it;
   const v = $('viewer'), vb = $('vb');
   v.hidden = false; $('vt').textContent = it.t + (it.s ? ' — ' + it.s : ''); vb.classList.remove('blur');
   vb.textContent = 'جارٍ التحميل...'; v.scrollIntoView({behavior: 'smooth', block: 'start'});
   const pages = Object.entries(D.pages).filter(([, r]) => r[0] <= it.r[1] && r[1] >= it.r[0]).map(x => +x[0]).sort((a, b) => a - b);
+  if(S.src === 'img' && sb){
+    const paths = pages.map(g => String(g).padStart(3, '0') + '.webp');
+    const {data, error} = await sb.storage.from('mushaf').createSignedUrls(paths, 3600);
+    if(error || !data || data.some(x => x.error)){ vb.textContent = 'تعذّر تحميل صور المصحف. تأكدي إنك رفعتي الصور وعملتي سياسة القراءة.'; return; }
+    vb.innerHTML = data.map((x, i) => `<div class="pg">صفحة ${f(pages[i])}</div><img src="${x.signedUrl}" alt="صفحة ${pages[i]}" loading="lazy">`).join('');
+    return;
+  }
   try {
     const data = await Promise.all(pages.map(pageAyahs));
     let h = '';
@@ -332,6 +343,9 @@ async function init(){
   sp.value = S.speed || 1; sp.onchange = () => { S.speed = +sp.value; audio.playbackRate = S.speed; saveLocal(); };
   $('seg').onchange = () => { audio.pause(); playing = null; render(); };
   $('pl').onclick = () => { const it = items().find(i => i.k === $('seg').value); if(it) play(it); };
+  const vs = $('vsrc'); if(!sb) vs.querySelector('[value=img]').disabled = true;
+  vs.value = (S.src === 'img' && sb) ? 'img' : 'txt';
+  vs.onchange = () => { S.src = vs.value; saveLocal(); if(lastIt) openViewer(lastIt); };
   let fs = 1.7;
   $('vx').onclick = () => { $('viewer').hidden = true; };
   $('vh').onclick = () => $('vb').classList.toggle('blur');
