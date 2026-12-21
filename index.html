@@ -70,7 +70,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <h1 id="title">حفظ ربعًا ربعًا</h1>
  <p class="sub" id="range"></p>
  <div class="row" style="justify-content:flex-start">
-  <label>حجم الوحدة: <select id="sizeSel"><option value="0">سورة سورة</option><option value="2">ربع جزء (٥ صفحات)</option><option value="4">حزب (١٠ صفحات)</option><option value="8">جزء (٢٠ صفحة)</option></select></label>
+  <label>حجم الوحدة: <select id="sizeSel"><option value="0">سورة سورة</option><option value="1">ثمن (٢٫٥ صفحة)</option><option value="2">ربع جزء (٥ صفحات)</option><option value="4">حزب (١٠ صفحات)</option><option value="8">جزء (٢٠ صفحة)</option></select></label>
   <label>ابدئي من: <select id="unitSel"></select></label>
  </div>
 
@@ -205,10 +205,10 @@ async function loadDivision(){
 
 const sn = n => D.names[n - 1];
 const lbl = x => `من ${sn(x[2])} ${f(x[3])} إلى ${sn(x[4])} ${f(x[5])}`;
-const sizeWord = {0: 'السورة', 2: 'الربع', 4: 'الحزب', 8: 'الجزء'};
+const sizeWord = {0: 'السورة', 1: 'الثمن', 2: 'الربع', 4: 'الحزب', 8: 'الجزء'};
 const nUnits = () => S.size ? 240 / S.size : 114;
 const lk = () => S.size + ':' + S.unit;
-const unitName = u => S.size === 0 ? 'سورة ' + sn(u) : S.size === 8 ? `جزء ${f(u)}` : S.size === 4 ? `حزب ${f(u)}` : `جزء ${f(Math.floor((u-1)/4)+1)} · ربع ${f((u-1)%4+1)}`;
+const unitName = u => S.size === 0 ? 'سورة ' + sn(u) : S.size === 1 ? `جزء ${f(Math.floor((u-1)/8)+1)} · ثمن ${f((u-1)%8+1)}` : S.size === 8 ? `جزء ${f(u)}` : S.size === 4 ? `حزب ${f(u)}` : `جزء ${f(Math.floor((u-1)/4)+1)} · ربع ${f((u-1)%4+1)}`;
 function curUnit(){
   if(S.size === 0){
     const [a, b, p1, p2] = D.sur[S.unit - 1], pg = [];
@@ -222,7 +222,7 @@ function curUnit(){
 function items(){
   const u = curUnit();
   const out = [{k: 'u', t: sizeWord[S.size] + ' كاملًا', s: u.text, r: u.whole}];
-  u.p.forEach((x, i) => out.push({k: 'p' + i, t: 'ثمن ' + f(i + 1), s: lbl(x), r: [x[0], x[1]], sub: 1}));
+  if(S.size !== 1) u.p.forEach((x, i) => out.push({k: 'p' + i, t: 'ثمن ' + f(i + 1), s: lbl(x), r: [x[0], x[1]], sub: 1}));
   u.pg.forEach(g => out.push({k: 'g' + g, t: 'صفحة ' + f(g), s: '', r: D.pages[g], sub: 1}));
   return out;
 }
