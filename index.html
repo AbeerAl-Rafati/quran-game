@@ -182,7 +182,7 @@ async function pull(){
   const ss = await sb.from('quran_sessions').select('*');
   if(ss.data){
     const m = {}; SES.forEach(x => m[x.id] = x);
-    ss.data.forEach(x => m[x.id] = {id: x.id, day: x.day, unit: x.unit, size: x.unit_size, kind: x.kind, sec: x.seconds});
+    ss.data.forEach(x => m[x.id] = {id: x.id, day: x.day, unit: x.unit, size: x.unit_size, kind: x.kind, sec: x.seconds, label: x.label});
     SES = Object.values(m); saveSES();
   } else if(ss.error) status('جدول الجلسات غير جاهز بعد، المؤقت يحفظ محلياً.');
   saveLocal();
@@ -217,16 +217,19 @@ const lbl = x => `من ${sn(x[2])} ${f(x[3])} إلى ${sn(x[4])} ${f(x[5])}`;
 const sizeWord = {0: 'السورة', 1: 'الثمن', 2: 'الربع', 4: 'الحزب', 8: 'الجزء'};
 const nUnits = () => S.size ? 240 / S.size : 114;
 const lk = () => S.size + ':' + S.unit;
-const unitName = u => S.size === 0 ? 'سورة ' + sn(u) : S.size === 1 ? `جزء ${f(Math.floor((u-1)/8)+1)} · ثمن ${f((u-1)%8+1)}` : S.size === 8 ? `جزء ${f(u)}` : S.size === 4 ? `حزب ${f(u)}` : `جزء ${f(Math.floor((u-1)/4)+1)} · ربع ${f((u-1)%4+1)}`;
-function curUnit(){
-  if(S.size === 0){
-    const [a, b, p1, p2] = D.sur[S.unit - 1], pg = [];
+const unitNameOf = (z, u) => z === 0 ? 'سورة ' + sn(u) : z === 1 ? `جزء ${f(Math.floor((u-1)/8)+1)} · ثمن ${f((u-1)%8+1)}` : z === 8 ? `جزء ${f(u)}` : z === 4 ? `حزب ${f(u)}` : `جزء ${f(Math.floor((u-1)/4)+1)} · ربع ${f((u-1)%4+1)}`;
+const unitName = u => unitNameOf(S.size, u);
+function unitOf(z, un){
+  if(z === 0){
+    const [a, b, p1, p2] = D.sur[un - 1], pg = [];
     for(let g = p1; g <= p2; g++) pg.push(g);
-    return {p: [], pg, whole: [a, b], text: `سورة ${sn(S.unit)} (${f(b - a + 1)} آية)`};
+    return {p: [], pg, whole: [a, b], text: `سورة ${sn(un)} (${f(b - a + 1)} آية)`};
   }
-  const parts = D.qs.slice((S.unit - 1) * S.size, S.unit * S.size), L = parts[parts.length - 1].p, F = parts[0].p;
+  const parts = D.qs.slice((un - 1) * z, un * z), L = parts[parts.length - 1].p, F = parts[0].p;
   return {p: parts.map(x => x.p), pg: [...new Set(parts.flatMap(x => x.pg))].sort((a, b) => a - b), whole: [F[0], L[1]], text: lbl([0,0,F[2],F[3],L[4],L[5]])};
 }
+const curUnit = () => unitOf(S.size, S.unit);
+const sesLabel = x => x.label || (D ? unitNameOf(x.size, x.unit) + ' — ' + unitOf(x.size, x.unit).text : '');
 
 function items(){
   const u = curUnit();
@@ -296,7 +299,7 @@ function tmRender(){
   const L = $('tmList'); L.innerHTML = '';
   SES.slice(-5).reverse().forEach(x => {
     const d = document.createElement('div'); d.className = 'ses';
-    d.innerHTML = `<span>${x.day} · ${x.kind} · ${fm(x.sec)}</span><button aria-label="حذف الجلسة">×</button>`;
+    d.innerHTML = `<span>${x.day} · ${x.kind} · ${fm(x.sec)}<small style="display:block;color:var(--mute)">${sesLabel(x)}</small></span><button aria-label="حذف الجلسة">×</button>`;
     d.children[1].onclick = async () => {
       SES = SES.filter(y => y.id !== x.id); saveSES(); tmRender();
       if(sb && UID) await sb.from('quran_sessions').delete().eq('id', x.id);
@@ -318,10 +321,10 @@ async function tmStop(){
   const sec = elapsed(), t = TM; TM = null; saveTM();
   if($('viewer').hidden) wake(false);
   if(sec >= 10){
-    const row = {id: crypto.randomUUID(), day: today(), unit: t.unit, size: t.size, kind: t.kind, sec};
+    const row = {id: crypto.randomUUID(), day: today(), unit: t.unit, size: t.size, kind: t.kind, sec, label: unitNameOf(t.size, t.unit) + ' — ' + unitOf(t.size, t.unit).text};
     SES.push(row); saveSES(); tmRender();
     if(sb && UID){
-      const e = await sb.from('quran_sessions').insert({id: row.id, user_id: UID, day: row.day, unit: row.unit, unit_size: row.size, kind: row.kind, seconds: row.sec});
+      const e = await sb.from('quran_sessions').insert({id: row.id, user_id: UID, day: row.day, unit: row.unit, unit_size: row.size, kind: row.kind, seconds: row.sec, label: row.label});
       if(e.error) status('تعذّر حفظ الجلسة بالسحابة: ' + e.error.message);
     }
   } else status('الجلسة أقل من ١٠ ثواني فما انحفظت.');
