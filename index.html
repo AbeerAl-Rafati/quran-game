@@ -120,6 +120,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <button class="chip" id="vp">A+</button><button class="chip" id="vm">A−</button>
   </div>
   <div id="vb" class="mushaf"></div>
+  <div class="row" style="justify-content:space-between">
+   <button class="ghost" id="vprev">→ السابق</button>
+   <button id="vnext">التالي ←</button>
+  </div>
  </section>
 
  <h2 data-c="plum">تسميع هذا الأسبوع</h2>
@@ -340,10 +344,29 @@ async function wake(on){
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && !$('viewer').hidden) wake(true); });
 let lastIt = null;
 const refreshViewer = it => { if(!$('viewer').hidden){ const x = it || items()[0]; if(x) openViewer(x, true); } };
-async function openViewer(it, keep){
-  lastIt = it;
+const inferNav = it => it.k[0] === 'g' ? {type: 'page', n: +it.k.slice(1)} : it.k === 'u' ? {type: 'unit', u: S.unit} : {type: 'part', u: S.unit, i: +it.k.slice(1)};
+const pageItem = n => ({k: 'g' + n, t: 'صفحة ' + f(n), s: '', r: D.pages[n], nav: {type: 'page', n}});
+const unitItem = u => { const un = unitOf(S.size, u); return {k: 'u', t: unitNameOf(S.size, u), s: un.text, r: un.whole, nav: {type: 'unit', u}}; };
+const partItem = (u, i) => { const x = unitOf(S.size, u).p[i]; return {k: 'p' + i, t: 'ثمن ' + f(i + 1), s: lbl(x), r: [x[0], x[1]], nav: {type: 'part', u, i}}; };
+function updateNav(){
+  const nv = lastIt.nav; let p, n;
+  if(nv.type === 'page'){ p = nv.n > 1; n = nv.n < 604; }
+  else if(nv.type === 'unit'){ p = nv.u > 1; n = nv.u < nUnits(); }
+  else { const len = unitOf(S.size, nv.u).p.length; p = nv.i > 0 || nv.u > 1; n = nv.i < len - 1 || nv.u < nUnits(); }
+  $('vprev').disabled = !p; $('vnext').disabled = !n;
+}
+function navView(d){
+  const nv = lastIt && lastIt.nav; if(!nv) return;
+  const blur = $('vb').classList.contains('blur');
+  if(nv.type === 'page'){ const n = nv.n + d; if(n >= 1 && n <= 604) openViewer(pageItem(n), false, blur); return; }
+  if(nv.type === 'part'){ const i = nv.i + d, len = unitOf(S.size, nv.u).p.length; if(i >= 0 && i < len) return openViewer(partItem(nv.u, i), false, blur); }
+  const u = nv.u + d; if(u >= 1 && u <= nUnits()) openViewer(unitItem(u), false, blur);
+}
+async function openViewer(it, keep, blur){
+  if(!it.nav) it = {...it, nav: inferNav(it)};
+  lastIt = it; updateNav();
   const v = $('viewer'), vb = $('vb');
-  v.hidden = false; wake(true); $('vt').textContent = it.t + (it.s ? ' — ' + it.s : ''); vb.classList.remove('blur');
+  v.hidden = false; wake(true); $('vt').textContent = it.t + (it.s ? ' — ' + it.s : ''); vb.classList.toggle('blur', !!blur); vb.scrollTop = 0;
   vb.textContent = 'جارٍ التحميل...'; if(!keep) v.scrollIntoView({behavior: 'smooth', block: 'start'});
   const pages = Object.entries(D.pages).filter(([, r]) => r[0] <= it.r[1] && r[1] >= it.r[0]).map(x => +x[0]).sort((a, b) => a - b);
   if(S.src === 'img' && sb){
@@ -444,6 +467,8 @@ async function init(){
   vs.value = (S.src === 'img' && sb) ? 'img' : 'txt';
   vs.onchange = () => { S.src = vs.value; saveLocal(); if(lastIt) openViewer(lastIt); };
   let fs = 1.7;
+  $('vprev').onclick = () => navView(-1);
+  $('vnext').onclick = () => navView(1);
   $('vx').onclick = () => { $('viewer').hidden = true; if(!(TM && TM.start)) wake(false); };
   $('vh').onclick = () => $('vb').classList.toggle('blur');
   $('vb').onclick = () => $('vb').classList.remove('blur');
