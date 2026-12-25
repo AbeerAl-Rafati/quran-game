@@ -53,7 +53,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .player{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--acc,var(--pri));border-radius:12px;padding:12px;display:grid;gap:10px}
 .player select{width:100%}
 .c-coral{--acc:var(--coral)}.c-sky{--acc:var(--sky)}.c-plum{--acc:var(--plum)}
-.mushaf{font-family:'Amiri Quran','Amiri',serif;font-size:1.7rem;line-height:2.5;text-align:justify;max-height:70vh;overflow:auto}
+.mushaf{font-family:'Amiri Quran','Amiri',serif;font-size:1.7rem;line-height:2.5;text-align:justify;}
+#vscroll{max-height:70vh;overflow:auto}
+#vwrap{position:relative}
+#vc{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#vwrap.draw #vc{pointer-events:auto;touch-action:none;cursor:crosshair}
+#vc polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
+#vtools[hidden]{display:none}
 .mushaf.blur{filter:blur(9px);cursor:pointer;user-select:none}
 .mushaf .sh{text-align:center;color:var(--pri);font-weight:700;margin:10px 0}
 .mushaf .pg{text-align:center;color:var(--mute);font-family:'Readex Pro',sans-serif;font-size:.8rem;margin:14px 0 4px;border-top:1px solid var(--line);padding-top:6px}
@@ -131,8 +137,17 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <select id="vsrc" aria-label="المصدر"><option value="txt">النص</option><option value="img">المصحف الموضوعي (صور)</option></select>
    <button class="chip" id="vh">غطّي النص للتسميع</button>
    <button class="chip" id="vp">A+</button><button class="chip" id="vm">A−</button>
+   <button class="chip" id="vd">✏️ ارسمي</button>
   </div>
-  <div id="vb" class="mushaf"></div>
+  <div class="row" id="vtools" style="justify-content:flex-start" hidden>
+   <button class="chip tool on" data-t="red">🔴 أحمر</button>
+   <button class="chip tool" data-t="blue">🔵 أزرق</button>
+   <button class="chip tool" data-t="mark">🟡 تظليل</button>
+   <button class="chip tool" data-t="erase">ممحاة</button>
+   <button class="chip" id="vundo">↩ تراجع</button>
+   <button class="chip" id="vclear">امسحي الكل</button>
+  </div>
+  <div id="vscroll"><div id="vwrap"><div id="vb" class="mushaf"></div><svg id="vc" aria-hidden="true"></svg></div></div>
   <div class="row" style="justify-content:space-between">
    <button class="ghost" id="vprev">→ السابق</button>
    <button id="vnext">التالي ←</button>
@@ -406,11 +421,68 @@ function navView(d){
   if(nv.type === 'part'){ const i = nv.i + d, len = unitOf(S.size, nv.u).p.length; if(i >= 0 && i < len) return openViewer(partItem(nv.u, i), false, blur); }
   const u = nv.u + d; if(u >= 1 && u <= nUnits()) openViewer(unitItem(u), false, blur);
 }
+// ===== الرسم فوق الصفحة: بالذاكرة فقط، يروح مع تحديث الصفحة =====
+const PEN = {red: ['#d62828', 4, 1], blue: ['#1d4ed8', 4, 1], mark: ['#ffd60a', 26, .4]};
+const NS = 'http://www.w3.org/2000/svg';
+const inks = new Map();
+let ink = null, tool = 'red', line = null;
+const inkScale = () => { if(ink) ink.setAttribute('transform', `scale(${($('vwrap').clientWidth || 1000) / 1000})`); };
+function inkShow(it){
+  const key = [S.src, it.r[0], it.r[1]].join(':');
+  if(!inks.has(key)) inks.set(key, document.createElementNS(NS, 'g'));
+  ink = inks.get(key); line = null; $('vc').replaceChildren(ink); inkScale();
+}
+function inkPoint(e){
+  const b = $('vc').getBoundingClientRect(), k = 1000 / b.width;
+  return [(e.clientX - b.left) * k, (e.clientY - b.top) * k];
+}
+function inkErase([x, y]){
+  [...ink.children].forEach(l => {
+    const p = l.getAttribute('points').trim().split(' ').map(q => q.split(',').map(Number));
+    const hit = p.some((a, i) => {
+      const z = p[i + 1] || a, dx = z[0] - a[0], dy = z[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy) < 18;
+    });
+    if(hit) l.remove();
+  });
+}
+function inkInit(){
+  const svg = $('vc');
+  new ResizeObserver(inkScale).observe($('vwrap'));
+  $('vd').onclick = () => {
+    const on = $('vwrap').classList.toggle('draw');
+    $('vtools').hidden = !on; $('vd').classList.toggle('on', on);
+    $('vd').textContent = on ? '✋ وقفي الرسم' : '✏️ ارسمي';
+  };
+  document.querySelectorAll('.tool').forEach(b => b.onclick = () => {
+    tool = b.dataset.t; document.querySelectorAll('.tool').forEach(x => x.classList.toggle('on', x === b));
+  });
+  $('vundo').onclick = () => ink && ink.lastElementChild && ink.lastElementChild.remove();
+  $('vclear').onclick = () => ink && ink.replaceChildren();
+  svg.onpointerdown = e => {
+    if(!ink) return;
+    e.preventDefault(); svg.setPointerCapture(e.pointerId);
+    const p = inkPoint(e);
+    if(tool === 'erase') return inkErase(p);
+    const [color, w, op] = PEN[tool], scale = 1000 / $('vwrap').clientWidth;
+    line = document.createElementNS(NS, 'polyline');
+    line.setAttribute('stroke', color); line.setAttribute('stroke-width', w * scale); line.setAttribute('stroke-opacity', op);
+    line.setAttribute('points', `${p} ${p} `); ink.appendChild(line);
+  };
+  svg.onpointermove = e => {
+    if(!ink || !svg.hasPointerCapture(e.pointerId)) return;
+    const p = inkPoint(e);
+    if(tool === 'erase') inkErase(p);
+    else if(line) line.setAttribute('points', line.getAttribute('points') + p + ' ');
+  };
+  svg.onpointerup = svg.onpointercancel = () => line = null;
+}
 async function openViewer(it, keep, blur){
   if(!it.nav) it = {...it, nav: inferNav(it)};
   lastIt = it; updateNav();
   const v = $('viewer'), vb = $('vb');
-  v.hidden = false; wake(true); $('vt').textContent = it.t + (it.s ? ' — ' + it.s : ''); vb.classList.toggle('blur', !!blur); vb.scrollTop = 0;
+  v.hidden = false; wake(true); $('vt').textContent = it.t + (it.s ? ' — ' + it.s : ''); vb.classList.toggle('blur', !!blur); $('vscroll').scrollTop = 0; inkShow(it);
   vb.textContent = 'جارٍ التحميل...'; if(!keep) v.scrollIntoView({behavior: 'smooth', block: 'start'});
   const pages = Object.entries(D.pages).filter(([, r]) => r[0] <= it.r[1] && r[1] >= it.r[0]).map(x => +x[0]).sort((a, b) => a - b);
   if(S.src === 'img' && sb){
@@ -558,6 +630,7 @@ async function init(){
     S.weekStart = today(); fillUnits(); save(); render(); refreshViewer(); };
   sel.onchange = () => { S.unit = +sel.value; S.weekStart = today(); save(); render(); refreshViewer(); };
   tqInit();
+  inkInit();
   const rs = $('reciter');
   Object.entries(RECITERS).forEach(([k, v]) => rs.add(new Option(v[0], k)));
   rs.value = RECITERS[S.reciter] ? S.reciter : 'ar.husary';
