@@ -94,6 +94,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #vwrap.draw #vc{pointer-events:auto;touch-action:none;cursor:crosshair}
 #vc polyline{fill:none;stroke-linecap:round;stroke-linejoin:round}
 #vtools[hidden]{display:none}
+#vbox{position:relative}
+#vstrip{position:absolute;top:0;bottom:0;left:0;width:36px;display:flex;align-items:center;justify-content:center;background:rgba(128,128,128,.22);border-radius:8px;font-size:1.3rem;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize}
+#vstrip[hidden]{display:none}
 .mushaf.blur{filter:blur(9px);cursor:pointer;user-select:none}
 .mushaf .sh{text-align:center;color:var(--pri);font-weight:700;margin:10px 0}
 .mushaf .pg{text-align:center;color:var(--mute);font-family:'Readex Pro',sans-serif;font-size:.8rem;margin:14px 0 4px;border-top:1px solid var(--line);padding-top:6px}
@@ -179,7 +182,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <button class="chip" id="vundo">↩ تراجع</button>
    <button class="chip" id="vclear">امسحي الكل</button>
   </div>
-  <div id="vscroll"><div id="vwrap"><div id="vb" class="mushaf"></div><svg id="vc" aria-hidden="true"></svg></div></div>
+  <div id="vbox"><div id="vscroll"><div id="vwrap"><div id="vb" class="mushaf"></div><svg id="vc" aria-hidden="true"></svg></div></div><div id="vstrip" title="اسحبي للتمرير" hidden>⇅</div></div>
   <div class="row" style="justify-content:space-between">
    <button class="ghost" id="vprev">→ السابق</button>
    <button id="vnext">التالي ←</button>
@@ -551,7 +554,7 @@ function inkInit(){
   new ResizeObserver(inkScale).observe($('vwrap'));
   $('vd').onclick = () => {
     const on = $('vwrap').classList.toggle('draw');
-    $('vtools').hidden = !on; $('vd').classList.toggle('on', on);
+    $('vtools').hidden = !on; $('vstrip').hidden = !on; $('vd').classList.toggle('on', on);
     $('vd').textContent = on ? '✋ وقفي الرسم' : '✏️ ارسمي';
   };
   document.querySelectorAll('.tool').forEach(b => b.onclick = () => {
@@ -559,9 +562,22 @@ function inkInit(){
   });
   $('vundo').onclick = () => ink && ink.lastElementChild && ink.lastElementChild.remove();
   $('vclear').onclick = () => ink && ink.replaceChildren();
+  // تمرير: الصندوق الداخلي أولاً، وإذا وصل آخره بتتمرر الصفحة
+  const scrollBoth = dy => { const v = $('vscroll'), before = v.scrollTop; v.scrollTop += dy; if(v.scrollTop === before) scrollBy({top: dy, behavior: 'instant'}); };
+  const strip = $('vstrip');
+  let sy = null;
+  strip.onpointerdown = e => { e.preventDefault(); sy = e.clientY; strip.setPointerCapture(e.pointerId); };
+  strip.onpointermove = e => { if(sy !== null){ scrollBoth((sy - e.clientY) * 1.5); sy = e.clientY; } };
+  strip.onpointerup = strip.onpointercancel = () => sy = null;
+  const touches = new Map();
+  let two = false;
   svg.onpointerdown = e => {
     if(!ink) return;
     e.preventDefault(); svg.setPointerCapture(e.pointerId);
+    if(e.pointerType === 'touch'){
+      touches.set(e.pointerId, e.clientY);
+      if(touches.size > 1){ two = true; if(line) line.remove(); line = null; return; }
+    }
     const p = inkPoint(e);
     if(tool === 'erase') return inkErase(p);
     const [color, w, op] = PEN[tool], scale = 1000 / $('vwrap').clientWidth;
@@ -571,11 +587,15 @@ function inkInit(){
   };
   svg.onpointermove = e => {
     if(!ink || !svg.hasPointerCapture(e.pointerId)) return;
+    if(two){
+      if(touches.has(e.pointerId)){ scrollBoth((touches.get(e.pointerId) - e.clientY) / touches.size); touches.set(e.pointerId, e.clientY); }
+      return;
+    }
     const p = inkPoint(e);
     if(tool === 'erase') inkErase(p);
     else if(line) line.setAttribute('points', line.getAttribute('points') + p + ' ');
   };
-  svg.onpointerup = svg.onpointercancel = () => line = null;
+  svg.onpointerup = svg.onpointercancel = e => { touches.delete(e.pointerId); if(!touches.size) two = false; line = null; };
 }
 // ===== المؤقت العائم: ظاهر دائماً =====
 function flMode(){
