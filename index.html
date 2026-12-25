@@ -81,6 +81,9 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .wide{font-size:.8rem;margin-top:0}.wide td{vertical-align:top;padding:8px 4px}
 .wide thead th{position:sticky;top:0;background:var(--card);color:var(--ink)}
 .wide td small{display:block;color:var(--mute)}
+.sur{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:6px;padding:8px 10px}
+.sur summary{cursor:pointer}.sur summary span{color:var(--mute);font-size:.8rem;margin-inline-start:8px}
+.sur table{border:0;margin-top:6px}.sur thead th{position:static;color:var(--ink)!important}
 #st{font-size:.85rem;color:var(--mute);margin-top:6px}
 #go{width:100%;margin-top:14px;padding:14px;--acc:var(--plum)}
 #go:disabled{opacity:1;background:var(--line);color:var(--mute)}
@@ -205,16 +208,18 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <h2 data-c="teal">تثبيت (ورد اليوم)</h2>
  <div class="player tq">
   <div class="row" style="justify-content:flex-start">
-   <label>محفوظي من: <select id="tqFrom"></select></label>
+   <span style="width:100%">الأحزاب اللي حافظتيها وبدك تدوري عليها:</span>
+   <label>من: <select id="tqFrom"></select></label>
    <label>إلى: <select id="tqTo"></select></label>
   </div>
   <div id="tqNow" style="text-align:center"></div>
+  <div id="tqToday" class="sub" style="margin:0;text-align:center"></div>
   <div class="row" id="tqBtns">
-   <button class="ghost" id="tqView">عرض</button>
+   <button class="ghost" id="tqView">عرض الصفحات</button>
    <button class="ghost" id="tqTimer">▶ احسبي الوقت</button>
-   <button id="tqDone">✓ ثبّته</button>
+   <button id="tqDone">✓ سمّعته، اللي بعده</button>
   </div>
-  <div class="row"><button class="ghost view" id="tqUndo" hidden>تراجع</button></div>
+  <div class="row"><button class="ghost view" id="tqUndo" hidden>تراجع عن آخر حزب</button></div>
  </div>
 
  <div class="tqCard">
@@ -235,7 +240,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
  </table>
  </div><div class="c2">
  <h2 data-c="plum">حسب السورة</h2>
- <div class="scroll"><table class="kinds wide"><thead><tr><th>السورة</th><th>حفظ</th><th>مراجعة</th><th>تثبيت</th></tr></thead><tbody id="surStats"></tbody></table></div>
+ <p class="sub" style="margin:0 0 6px">اكبسي على السورة لتشوفي كل مرة ووقتها.</p>
+ <div class="scroll" id="surStats"></div>
  <h2 data-c="coral">يوم بيوم</h2>
  <div class="scroll"><table class="kinds wide"><thead><tr><th>اليوم</th><th>حفظ</th><th>مراجعة</th><th>تثبيت</th></tr></thead><tbody id="dayStats"></tbody></table></div>
  </div></div></div>
@@ -400,23 +406,28 @@ const saveSES = () => localStorage.setItem(SK, JSON.stringify(SES));
 const elapsed = () => TM ? TM.acc + (TM.start ? Math.floor((Date.now() - TM.start) / 1000) : 0) : 0;
 const fc = s => (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 const fm = s => s < 60 ? f(s) + ' ث' : (m => m >= 60 ? f(Math.floor(m / 60)) + ' س ' + f(m % 60) + ' د' : f(m) + ' د')(Math.round(s / 60));
-// إحصائية كل سورة: الجلسة بتنحسب لكل سورة داخل الوحدة، ووقتها بيتوزع حسب عدد الآيات
+// كل سورة وكل مرة لحالها: الوقت هو وقت الجلسة كما تسجّلت، بدون تقسيم
 function surStats(){
   const m = {};
-  const add = (z, u, col, sec) => {
+  const add = (z, u, kind, x, name) => {
     const [a, b] = unitOf(z, u).whole;
     D.sur.forEach((r, i) => {
       const n = Math.min(b, r[1]) - Math.max(a, r[0]) + 1;
-      if(n <= 0) return;
-      const x = m[i + 1] || (m[i + 1] = {'حفظ': [0, 0], 'مراجعة': [0, 0], tq: [0, 0]});
-      x[col][0]++; x[col][1] += sec * n / (b - a + 1);
+      if(n > 0) (m[i + 1] || (m[i + 1] = [])).push({day: x.day, sec: x.sec, kind, name});
     });
   };
-  SES.forEach(x => add(x.size, x.unit, x.kind, x.sec));
-  S.tq.log.forEach(x => add(4, x.h, 'tq', x.sec));
-  const rows = Object.keys(m).map(Number).sort((a, b) => a - b);
-  const cell = ([n, sec]) => `<td>${n ? f(n) : '—'}${sec ? `<small>${fm(Math.round(sec))}</small>` : ''}</td>`;
-  $('surStats').innerHTML = rows.map(n => { const x = m[n]; return `<tr><td>${sn(n)}</td>${cell(x['حفظ'])}${cell(x['مراجعة'])}${cell(x.tq)}</tr>`; }).join('') || '<tr><td colspan="4">لسا ما في جلسات</td></tr>';
+  SES.forEach(x => add(x.size, x.unit, x.kind, x, unitNameOf(x.size, x.unit)));
+  S.tq.log.forEach(x => add(4, x.h, 'تثبيت', x, 'حزب ' + f(x.h)));
+  const box = $('surStats'), open = new Set([...box.querySelectorAll('details[open]')].map(d => d.dataset.n));
+  box.innerHTML = Object.keys(m).map(Number).sort((a, b) => a - b).map(n => {
+    const L = m[n].sort((a, b) => a.day.localeCompare(b.day)), seen = {};
+    const rows = L.map(x => {
+      seen[x.kind] = (seen[x.kind] || 0) + 1;
+      return `<tr><td>${x.kind} ${f(seen[x.kind])}<small>${x.name}</small></td><td>${new Date(x.day + 'T12:00').toLocaleDateString('ar-JO', {day: 'numeric', month: 'numeric'})}</td><td>${x.sec ? fm(x.sec) : '—'}</td></tr>`;
+    }).join('');
+    const sum = ['حفظ', 'مراجعة', 'تثبيت'].filter(k => seen[k]).map(k => k + ' ×' + f(seen[k])).join(' · ');
+    return `<details class="sur" data-n="${n}"${open.has(String(n)) ? ' open' : ''}><summary><b>${sn(n)}</b> <span>${sum}</span></summary><table class="kinds wide"><thead><tr><th>المرة</th><th>التاريخ</th><th>الوقت</th></tr></thead><tbody>${rows}</tbody></table></details>`;
+  }).join('') || '<p class="sub">لسا ما في جلسات</p>';
 }
 function dayStats(){
   const days = [...new Set([...SES.map(x => x.day), ...S.tq.log.map(x => x.day)])].sort().reverse();
@@ -710,13 +721,13 @@ function tqClock(){
 }
 function tqRender(){
   surStats(); dayStats();
-  const q = S.tq, set = !!q.from, done = q.log.find(x => x.day === today());
+  const q = S.tq, set = !!q.from, mine = q.log.filter(x => x.day === today());
   $('tqFrom').value = q.from || ''; $('tqTo').value = q.to || '';
-  $('tqBtns').hidden = !set; $('tqUndo').hidden = !done;
-  $('tqTimer').hidden = $('tqDone').hidden = !!done;
-  $('tqNow').innerHTML = !set ? 'اختاري من أي حزب لأي حزب محفوظك، مرة وحدة.'
-    : done ? `<b>تم تثبيت حزب ${f(done.h)} ✓</b>بكرا: حزب ${f(q.next)}`
-    : `<b>حزب ${f(q.next)}</b>${unitOf(4, q.next).text}`;
+  $('tqBtns').hidden = !set; $('tqUndo').hidden = !mine.length;
+  $('tqTimer').hidden = $('tqDone').hidden = false;
+  $('tqNow').innerHTML = !set ? 'أول شي اختاري من أي حزب لأي حزب، مرة وحدة بس.'
+    : `الحزب اللي عليه الدور<b>حزب ${f(q.next)}</b>${unitOf(4, q.next).text}`;
+  $('tqToday').textContent = mine.length ? 'اليوم سمّعتي: ' + mine.map(x => 'حزب ' + f(x.h)).join('، ') : '';
   tqClock();
   const total = q.log.reduce((a, x) => a + x.sec, 0), len = q.to - q.from + 1;
   $('tqStats').innerHTML = [[f(tqStreak()), 'أيام متواصلة'], [f(q.log.length), 'أحزاب ثبّتيها'], [f(q.cycles), 'دورات كاملة'], [set ? f(q.next - q.from) + ' من ' + f(len) : '—', 'بالدورة الحالية'], [fm(total), 'وقت التثبيت']]
@@ -736,7 +747,7 @@ function tqInit(){
     if(q.next < a || q.next > b) q.next = a;
     save(); tqRender();
   };
-  $('tqView').onclick = () => { const d = S.tq.log.find(x => x.day === today()); openViewer(tqItem(d ? d.h : S.tq.next)); };
+  $('tqView').onclick = () => openViewer(tqItem(S.tq.next));
   $('tqTimer').onclick = () => {
     if(TQT && TQT.start) TQT = {acc: tqSec(), start: 0};
     else TQT = {acc: TQT ? TQT.acc : 0, start: Date.now()};
@@ -746,10 +757,12 @@ function tqInit(){
     const q = S.tq;
     q.log.push({day: today(), h: q.next, sec: tqSec(), cycles: q.cycles});
     if(q.next >= q.to){ q.cycles++; q.next = q.from; } else q.next++;
-    TQT = null; tqKeep(); save(); tqRender();
+    TQT = null; tqKeep(); wake(false); save(); tqRender();
+    // إذا صفحات الحزب مفتوحة، بتنتقل للحزب اللي بعده
+    if(!$('viewer').hidden && lastIt && lastIt.nav.type === 'hz') openViewer(tqItem(q.next), true);
   };
   $('tqUndo').onclick = () => {
-    const q = S.tq, i = q.log.findIndex(x => x.day === today());
+    const q = S.tq, i = q.log.map(x => x.day).lastIndexOf(today());
     if(i < 0) return;
     const [x] = q.log.splice(i, 1); q.next = x.h; q.cycles = x.cycles;
     if(x.h < q.from || x.h > q.to) q.next = q.from;
