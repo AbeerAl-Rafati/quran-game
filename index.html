@@ -40,6 +40,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .kinds th,.kinds td{padding:8px 4px;border-bottom:1px solid var(--line)}
 .kinds th:nth-child(2){color:var(--amber)}.kinds th:nth-child(3){color:var(--sky)}
 .kinds td:first-child{color:var(--mute);text-align:start;padding-inline-start:12px}
+.tq{--acc:var(--teal);border-top-width:6px}
+#tqNow b{font-family:'Amiri',serif;font-size:1.8rem;display:block;color:var(--teal)}
+.tqCard{margin-top:12px;background:var(--teal);color:var(--onacc);border-radius:12px;padding:12px;text-align:center}
+.tqStats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px;font-size:.85rem}
+.tqStats b{font-family:'Amiri',serif;font-size:1.5rem;display:block}
 #st{font-size:.85rem;color:var(--mute);margin-top:6px}
 #go{width:100%;margin-top:14px;padding:14px;--acc:var(--plum)}
 #go:disabled{opacity:1;background:var(--line);color:var(--mute)}
@@ -71,14 +76,30 @@ button:disabled{opacity:.5;cursor:not-allowed}
  </section>
  <div id="app">
  <div class="row" style="justify-content:flex-end"><button class="chip" id="theme">وضع ليلي</button></div>
+ <h2 data-c="teal">تثبيت (ورد اليوم)</h2>
+ <div class="player tq">
+  <div class="row" style="justify-content:flex-start">
+   <label>محفوظي من: <select id="tqFrom"></select></label>
+   <label>إلى: <select id="tqTo"></select></label>
+  </div>
+  <div id="tqNow" style="text-align:center"></div>
+  <div class="row" id="tqBtns">
+   <button class="ghost" id="tqView">عرض</button>
+   <button class="ghost" id="tqTimer">▶ احسبي الوقت</button>
+   <button id="tqDone">✓ ثبّته</button>
+  </div>
+  <div class="row"><button class="ghost view" id="tqUndo" hidden>تراجع</button></div>
+ </div>
+
+ <h2>حفظ جديد</h2>
  <h1 id="title">حفظ ربعًا ربعًا</h1>
  <p class="sub" id="range"></p>
  <div class="row" style="justify-content:flex-start">
-  <label>حجم الوحدة: <select id="sizeSel"><option value="0">سورة سورة</option><option value="1">ثمن (٢٫٥ صفحة)</option><option value="2">ربع جزء (٥ صفحات)</option><option value="4">حزب (١٠ صفحات)</option><option value="8">جزء (٢٠ صفحة)</option></select></label>
+  <label>حجم الوحدة: <select id="sizeSel"><option value="0">سورة سورة</option><option value="-1">صفحة صفحة</option><option value="1">ثمن (٢٫٥ صفحة)</option><option value="2">ربع جزء (٥ صفحات)</option><option value="4">حزب (١٠ صفحات)</option><option value="8">جزء (٢٠ صفحة)</option></select></label>
   <label>الوحدة: <select id="unitSel"></select></label>
  </div>
 
- <h2 data-c="coral">مؤقت الحفظ والمراجعة</h2>
+ <h2 data-c="coral">مؤقت الحفظ الجديد ومراجعته</h2>
  <div class="player c-coral">
   <div class="row"><button class="chip on" id="tmK1" data-k="حفظ">حفظ</button><button class="chip" id="tmK2" data-k="مراجعة">مراجعة</button></div>
   <div id="tmFor" class="sub" style="margin:0;text-align:center"></div>
@@ -126,6 +147,11 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div><b id="streak">٠</b>أيام متواصلة</div>
   <div><b id="done">٠</b>وحدات مكتملة</div>
  </div>
+ <div class="tqCard">
+  <b>إنجاز التثبيت</b>
+  <div class="tqStats" id="tqStats"></div>
+ </div>
+ <p class="sub" style="margin:14px 0 0">إنجاز الحفظ الجديد</p>
  <table class="kinds">
   <thead><tr><th></th><th>الحفظ</th><th>المراجعة</th></tr></thead>
   <tbody id="kinds"></tbody>
@@ -156,7 +182,7 @@ document.getElementById('theme').onclick = () => { const t = document.documentEl
 const sb = (SB_URL && SB_KEY && window.supabase) ? window.supabase.createClient(SB_URL, SB_KEY) : null;
 let UID = null;
 let D = null; // {units, pages, names}
-let S = {unit: 1, size: 2, goal: 10, weekStart: today(), listened: {}, done: 0, reps: {}};
+let S = {unit: 1, size: 2, goal: 10, weekStart: today(), listened: {}, done: 0, reps: {}, tq: {from: 0, to: 0, next: 0, cycles: 0, log: []}};
 const audio = new Audio(); let playing = null;
 
 function status(t){ $('st').textContent = t || ''; }
@@ -165,13 +191,16 @@ async function save(){
   saveLocal();
   if(!sb || !UID) return;
   const a = await sb.from('quran_plan').upsert({user_id: UID, unit: S.unit, goal: S.goal, week_start: S.weekStart, listened: S.listened, done: S.done, unit_size: S.size}, {onConflict: 'user_id'});
-  if(a.error) status('تعذّر الحفظ في السحابة: ' + a.error.message);
+  if(a.error) return status('تعذّر الحفظ في السحابة: ' + a.error.message);
+  const c = await sb.from('quran_plan').update({tathbit: S.tq}).eq('user_id', UID);
+  if(c.error) status('التثبيت محفوظ على هذا الجهاز فقط، شغّلي سطر SQL الجديد.');
 }
 async function pull(){
   if(!sb) return;
   const p = await sb.from('quran_plan').select('*').maybeSingle();
   if(p.error) throw p.error;
   if(p.data) S = {...S, unit: p.data.unit, size: p.data.unit_size ?? 2, goal: p.data.goal, weekStart: p.data.week_start, listened: p.data.listened || {}, done: p.data.done || 0};
+  if(p.data && p.data.tathbit && p.data.tathbit.from) S.tq = p.data.tathbit;
   const r = await sb.from('quran_reps').select('*');
   if(r.data) r.data.forEach(x => S.reps[x.day] = {count: x.count, goal: x.goal, unit: x.unit});
   const ss = await sb.from('quran_sessions').select('*');
@@ -209,12 +238,18 @@ async function loadDivision(){
 
 const sn = n => D.names[n - 1];
 const lbl = x => x[2] === x[4] ? `من ${sn(x[2])} ${f(x[3])} إلى ${f(x[5])}` : `من ${sn(x[2])} ${f(x[3])} إلى ${sn(x[4])} ${f(x[5])}`;
-const sizeWord = {0: 'السورة', 1: 'الثمن', 2: 'الربع', 4: 'الحزب', 8: 'الجزء'};
-const nUnits = () => S.size ? 240 / S.size : 114;
+const sizeWord = {'-1': 'الصفحة', 0: 'السورة', 1: 'الثمن', 2: 'الربع', 4: 'الحزب', 8: 'الجزء'};
+// الأحجام: -1 صفحة، 0 سورة، 1 ثمن، 2 ربع، 4 حزب، 8 جزء
+const nUnits = () => S.size === -1 ? 604 : S.size ? 240 / S.size : 114;
 const lk = () => S.size + ':' + S.unit;
-const unitNameOf = (z, u) => z === 0 ? 'سورة ' + sn(u) : z === 1 ? `جزء ${f(Math.floor((u-1)/8)+1)} · ثمن ${f((u-1)%8+1)}` : z === 8 ? `جزء ${f(u)}` : z === 4 ? `حزب ${f(u)}` : `جزء ${f(Math.floor((u-1)/4)+1)} · ربع ${f((u-1)%4+1)}`;
+const unitNameOf = (z, u) => z === -1 ? 'صفحة ' + f(u) : z === 0 ? 'سورة ' + sn(u) : z === 1 ? `جزء ${f(Math.floor((u-1)/8)+1)} · ثمن ${f((u-1)%8+1)}` : z === 8 ? `جزء ${f(u)}` : z === 4 ? `حزب ${f(u)}` : `جزء ${f(Math.floor((u-1)/4)+1)} · ربع ${f((u-1)%4+1)}`;
 const unitName = u => unitNameOf(S.size, u);
 function unitOf(z, un){
+  if(z === -1){
+    const [a, b] = D.pages[un];
+    const at = n => { const i = D.sur.findIndex(x => x[0] <= n && n <= x[1]); return [i + 1, n - D.sur[i][0] + 1]; };
+    return {p: [], pg: [un], whole: [a, b], text: lbl([0, 0, ...at(a), ...at(b)])};
+  }
   if(z === 0){
     const [a, b, p1, p2] = D.sur[un - 1], pg = [];
     for(let g = p1; g <= p2; g++) pg.push(g);
@@ -230,7 +265,7 @@ function items(){
   const u = curUnit();
   const out = [{k: 'u', t: sizeWord[S.size] + ' كاملًا', s: u.text, r: u.whole}];
   if(S.size !== 1) u.p.forEach((x, i) => out.push({k: 'p' + i, t: 'ثمن ' + f(i + 1), s: lbl(x), r: [x[0], x[1]], sub: 1}));
-  u.pg.forEach(g => out.push({k: 'g' + g, t: 'صفحة ' + f(g), s: '', r: D.pages[g], sub: 1}));
+  if(S.size !== -1) u.pg.forEach(g => out.push({k: 'g' + g, t: 'صفحة ' + f(g), s: '', r: D.pages[g], sub: 1}));
   return out;
 }
 
@@ -357,6 +392,7 @@ function updateNav(){
   const nv = lastIt.nav; let p, n;
   if(nv.type === 'page'){ p = nv.n > 1; n = nv.n < 604; }
   else if(nv.type === 'unit'){ p = nv.u > 1; n = nv.u < nUnits(); }
+  else if(nv.type === 'hz'){ p = nv.u > 1; n = nv.u < 60; }
   else { const len = unitOf(S.size, nv.u).p.length; p = nv.i > 0 || nv.u > 1; n = nv.i < len - 1 || nv.u < nUnits(); }
   $('vprev').disabled = !p; $('vnext').disabled = !n;
 }
@@ -364,6 +400,7 @@ function navView(d){
   const nv = lastIt && lastIt.nav; if(!nv) return;
   const blur = $('vb').classList.contains('blur');
   if(nv.type === 'page'){ const n = nv.n + d; if(n >= 1 && n <= 604) openViewer(pageItem(n), false, blur); return; }
+  if(nv.type === 'hz'){ const h = nv.u + d; if(h >= 1 && h <= 60) openViewer(tqItem(h), false, blur); return; }
   if(nv.type === 'part'){ const i = nv.i + d, len = unitOf(S.size, nv.u).p.length; if(i >= 0 && i < len) return openViewer(partItem(nv.u, i), false, blur); }
   const u = nv.u + d; if(u >= 1 && u <= nUnits()) openViewer(unitItem(u), false, blur);
 }
@@ -395,10 +432,82 @@ async function openViewer(it, keep, blur){
     vb.innerHTML = h;
   } catch(e){ vb.textContent = e.message + '، تأكدي من الإنترنت.'; }
 }
+// الوحدة مكتملة إذا كل تسميعاتها عليها ✓ (كل وحدة بتنحسب مرة وحدة)
+function doneUnits(){
+  return Object.entries(S.listened).filter(([key, l]) => {
+    const [z, u] = key.split(':').map(Number), x = unitOf(z, u);
+    return ['u', ...(z === 1 ? [] : x.p.map((_, i) => 'p' + i)), ...(z === -1 ? [] : x.pg.map(g => 'g' + g))].every(k => l[k]);
+  }).length;
+}
 function markListen(k, v){
   const l = S.listened[lk()] = S.listened[lk()] || {};
   if(v) l[k] = 1; else delete l[k];
   save(); render();
+}
+
+// ===== التثبيت: حزب كل يوم يدور على المحفوظ، مستقل عن الحفظ الجديد =====
+const TQK = 'quran-tathbit-timer';
+let TQT = JSON.parse(localStorage.getItem(TQK) || 'null');
+const tqSec = () => TQT ? TQT.acc + (TQT.start ? Math.floor((Date.now() - TQT.start) / 1000) : 0) : 0;
+const tqKeep = () => TQT ? localStorage.setItem(TQK, JSON.stringify(TQT)) : localStorage.removeItem(TQK);
+const tqItem = h => ({k: 'h' + h, t: 'حزب ' + f(h), s: unitOf(4, h).text, r: unitOf(4, h).whole, nav: {type: 'hz', u: h}});
+function tqStreak(){
+  const days = new Set(S.tq.log.map(x => x.day)), d = new Date(); let n = 0;
+  if(!days.has(today())) d.setDate(d.getDate() - 1);
+  while(days.has(d.toLocaleDateString('en-CA'))){ n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function tqClock(){
+  $('tqTimer').textContent = !TQT ? '▶ احسبي الوقت' : (TQT.start ? '⏸ ' : '▶ ') + fc(tqSec());
+}
+function tqRender(){
+  const q = S.tq, set = !!q.from, done = q.log.find(x => x.day === today());
+  $('tqFrom').value = q.from || ''; $('tqTo').value = q.to || '';
+  $('tqBtns').hidden = !set; $('tqUndo').hidden = !done;
+  $('tqTimer').hidden = $('tqDone').hidden = !!done;
+  $('tqNow').innerHTML = !set ? 'اختاري من أي حزب لأي حزب محفوظك، مرة وحدة.'
+    : done ? `<b>تم تثبيت حزب ${f(done.h)} ✓</b>بكرا: حزب ${f(q.next)}`
+    : `<b>حزب ${f(q.next)}</b>${unitOf(4, q.next).text}`;
+  tqClock();
+  const total = q.log.reduce((a, x) => a + x.sec, 0), len = q.to - q.from + 1;
+  $('tqStats').innerHTML = [[f(tqStreak()), 'أيام متواصلة'], [f(q.log.length), 'أحزاب ثبّتيها'], [f(q.cycles), 'دورات كاملة'], [set ? f(q.next - q.from) + ' من ' + f(len) : '—', 'بالدورة الحالية'], [fm(total), 'وقت التثبيت']]
+    .map(([v, t]) => `<div><b>${v}</b>${t}</div>`).join('');
+}
+function tqInit(){
+  for(const id of ['tqFrom', 'tqTo']){
+    const el = $(id); el.add(new Option('اختاري', ''));
+    for(let h = 1; h <= 60; h++) el.add(new Option('حزب ' + f(h), h));
+  }
+  $('tqFrom').onchange = $('tqTo').onchange = e => {
+    let a = +$('tqFrom').value, b = +$('tqTo').value;
+    if(!a && !b) return;
+    a = a || b; b = b || a;
+    if(a > b){ if(e.target.id === 'tqFrom') b = a; else a = b; }
+    const q = S.tq; q.from = a; q.to = b;
+    if(q.next < a || q.next > b) q.next = a;
+    save(); tqRender();
+  };
+  $('tqView').onclick = () => { const d = S.tq.log.find(x => x.day === today()); openViewer(tqItem(d ? d.h : S.tq.next)); };
+  $('tqTimer').onclick = () => {
+    if(TQT && TQT.start) TQT = {acc: tqSec(), start: 0};
+    else TQT = {acc: TQT ? TQT.acc : 0, start: Date.now()};
+    wake(!!TQT.start); tqKeep(); tqClock();
+  };
+  $('tqDone').onclick = () => {
+    const q = S.tq;
+    q.log.push({day: today(), h: q.next, sec: tqSec(), cycles: q.cycles});
+    if(q.next >= q.to){ q.cycles++; q.next = q.from; } else q.next++;
+    TQT = null; tqKeep(); save(); tqRender();
+  };
+  $('tqUndo').onclick = () => {
+    const q = S.tq, i = q.log.findIndex(x => x.day === today());
+    if(i < 0) return;
+    const [x] = q.log.splice(i, 1); q.next = x.h; q.cycles = x.cycles;
+    if(x.h < q.from || x.h > q.to) q.next = q.from;
+    TQT = x.sec ? {acc: x.sec, start: 0} : null; tqKeep(); save(); tqRender();
+  };
+  setInterval(() => { if(TQT && TQT.start) tqClock(); }, 1000);
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') tqRender(); });
 }
 
 // ===== الواجهة =====
@@ -428,8 +537,9 @@ function render(){
   });
   const left = its.filter(i => !l[i.k]).length;
   $('go').disabled = left > 0;
-  $('go').textContent = left ? `باقي ${f(left)} تسميعات لإنهاء الأسبوع` : (S.unit >= nUnits() ? 'ختمتِ المصحف' : 'أنهيتُ الأسبوع، الوحدة التالية');
-  $('done').textContent = f(S.done);
+  $('go').textContent = left ? `باقي ${f(left)} تسميعات لإنهاء الأسبوع` : (S.unit >= nUnits() ? 'ختمتِ المصحف' : 'الوحدة التالية');
+  $('done').textContent = f(doneUnits());
+  tqRender();
   tmRender();
 }
 async function init(){
@@ -440,10 +550,12 @@ async function init(){
   window.fillUnits = fillUnits; fillUnits();
   const ss = $('sizeSel');
   ss.onchange = () => {
-    const ay = S.size ? D.qs[(S.unit - 1) * S.size].p[0] : D.sur[S.unit - 1][0];
+    const ay = curUnit().whole[0], has = r => r[0] <= ay && ay <= r[1];
     S.size = +ss.value;
-    S.unit = S.size ? Math.floor(D.qs.findIndex(x => x.p[0] <= ay && ay <= x.p[1]) / S.size) + 1 : D.sur.findIndex(x => x[0] <= ay && ay <= x[1]) + 1; S.weekStart = today(); fillUnits(); save(); render(); refreshViewer(); };
+    S.unit = S.size === -1 ? +Object.keys(D.pages).find(g => has(D.pages[g])) : S.size === 0 ? D.sur.findIndex(has) + 1 : Math.floor(D.qs.findIndex(x => has(x.p)) / S.size) + 1;
+    S.weekStart = today(); fillUnits(); save(); render(); refreshViewer(); };
   sel.onchange = () => { S.unit = +sel.value; S.weekStart = today(); save(); render(); refreshViewer(); };
+  tqInit();
   const rs = $('reciter');
   Object.entries(RECITERS).forEach(([k, v]) => rs.add(new Option(v[0], k)));
   rs.value = RECITERS[S.reciter] ? S.reciter : 'ar.husary';
@@ -469,7 +581,7 @@ async function init(){
   $('tmStop').onclick = tmStop;
   setInterval(() => { if(TM && TM.start) $('tmClock').textContent = fc(elapsed()); }, 1000);
   if(TM && TM.start) wake(true);
-  $('go').onclick = () => { S.done++; if(S.unit < nUnits()) S.unit++; S.weekStart = today(); fillUnits(); save(); render(); refreshViewer(); };
+  $('go').onclick = () => { if(S.unit < nUnits()) S.unit++; S.weekStart = today(); fillUnits(); save(); render(); refreshViewer(); };
   if(sb){
     let {data: {session}} = await sb.auth.getSession();
     if(!session) session = await showLogin();
