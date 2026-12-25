@@ -97,6 +97,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #vbox{position:relative}
 #vstrip{position:absolute;top:0;bottom:0;left:0;width:36px;display:flex;align-items:center;justify-content:center;background:rgba(128,128,128,.22);border-radius:8px;font-size:1.3rem;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize}
 #vstrip[hidden]{display:none}
+#vstrip{opacity:0;transition:opacity .4s}
+#vstrip.show{opacity:1}
 .mushaf.blur{filter:blur(9px);cursor:pointer;user-select:none}
 .mushaf .sh{text-align:center;color:var(--pri);font-weight:700;margin:10px 0}
 .mushaf .pg{text-align:center;color:var(--mute);font-family:'Readex Pro',sans-serif;font-size:.8rem;margin:14px 0 4px;border-top:1px solid var(--line);padding-top:6px}
@@ -563,12 +565,17 @@ function inkInit(){
   $('vundo').onclick = () => ink && ink.lastElementChild && ink.lastElementChild.remove();
   $('vclear').onclick = () => ink && ink.replaceChildren();
   // تمرير: الصندوق الداخلي أولاً، وإذا وصل آخره بتتمرر الصفحة
-  const scrollBoth = dy => { const v = $('vscroll'), before = v.scrollTop; v.scrollTop += dy; if(v.scrollTop === before) scrollBy({top: dy, behavior: 'instant'}); };
+  // الشريط بيبين وقت التمرير وبيختفي بعده (ومكانه بيضل يستجيب للمس)
+  let fade;
+  const flash = (hold) => { $('vstrip').classList.add('show'); clearTimeout(fade); if(!hold) fade = setTimeout(() => $('vstrip').classList.remove('show'), 1500); };
+  $('vscroll').addEventListener('scroll', () => flash(sy !== null), {passive: true});
+  $('vd').addEventListener('click', () => flash());
+  const scrollBoth = dy => { flash(sy !== null); const v = $('vscroll'), before = v.scrollTop; v.scrollTop += dy; if(v.scrollTop === before) scrollBy({top: dy, behavior: 'instant'}); };
   const strip = $('vstrip');
   let sy = null;
-  strip.onpointerdown = e => { e.preventDefault(); sy = e.clientY; strip.setPointerCapture(e.pointerId); };
+  strip.onpointerdown = e => { e.preventDefault(); sy = e.clientY; strip.setPointerCapture(e.pointerId); flash(true); };
   strip.onpointermove = e => { if(sy !== null){ scrollBoth((sy - e.clientY) * 1.5); sy = e.clientY; } };
-  strip.onpointerup = strip.onpointercancel = () => sy = null;
+  strip.onpointerup = strip.onpointercancel = () => { sy = null; flash(); };
   const touches = new Map();
   let two = false;
   svg.onpointerdown = e => {
