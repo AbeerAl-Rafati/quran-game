@@ -57,7 +57,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #hdr nav{display:flex;gap:4px;flex:1;min-width:0}
 .tabb{flex:1;max-width:180px;background:transparent;color:var(--mute);border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 4px;white-space:nowrap}
 .tabb.on{color:var(--ink);border-bottom-color:var(--pri);font-weight:700}
-#hdr .chip{font-size:.8rem;padding:6px 8px}
+#hdr .chip{font-size:.75rem;padding:5px 6px;white-space:nowrap}
 .tab[hidden]{display:none}
 /* الشاشات الواسعة: المحتوى بالنص. الموبايل عمود واحد */
 @media (min-width:800px){
@@ -77,6 +77,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
  .hzgrid{grid-template-columns:290px minmax(0,1fr) 290px;grid-template-areas:"timer head check" "timer main check";grid-template-rows:auto 1fr}
 }
 #viewer{scroll-margin-top:70px}
+.scroll{max-height:420px;overflow:auto}
+.wide{font-size:.8rem;margin-top:0}.wide td{vertical-align:top;padding:8px 4px}
+.wide thead th{position:sticky;top:0;background:var(--card);color:var(--ink)}
+.wide td small{display:block;color:var(--mute)}
 #st{font-size:.85rem;color:var(--mute);margin-top:6px}
 #go{width:100%;margin-top:14px;padding:14px;--acc:var(--plum)}
 #go:disabled{opacity:1;background:var(--line);color:var(--mute)}
@@ -119,7 +123,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <button class="tabb" data-tab="tq">تثبيت</button>
    <button class="tabb" data-tab="st">الإحصائيات</button>
   </nav>
-  <button class="chip" id="theme">وضع ليلي</button>
+  <div style="display:flex;gap:6px;flex:none"><button class="chip" id="theme">وضع ليلي</button><button class="chip" id="out" hidden>خروج</button></div>
  </header>
  <div class="tab" id="tab-hz"><div class="hzgrid">
  <div class="a-head">
@@ -219,15 +223,18 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div><b id="streak">٠</b>أيام متواصلة</div>
   <div><b id="done">٠</b>وحدات مكتملة</div>
  </div>
- </div><div class="c2">
  <p class="sub" style="margin:14px 0 0">إنجاز الحفظ الجديد</p>
  <table class="kinds">
   <thead><tr><th></th><th>الحفظ</th><th>المراجعة</th></tr></thead>
   <tbody id="kinds"></tbody>
  </table>
+ </div><div class="c2">
+ <h2 data-c="plum">حسب السورة</h2>
+ <div class="scroll"><table class="kinds wide"><thead><tr><th>السورة</th><th>حفظ</th><th>مراجعة</th><th>تثبيت</th><th>الوقت</th></tr></thead><tbody id="surStats"></tbody></table></div>
+ <h2 data-c="coral">يوم بيوم</h2>
+ <div class="scroll"><table class="kinds wide"><thead><tr><th>اليوم</th><th>حفظ</th><th>مراجعة</th><th>تثبيت</th></tr></thead><tbody id="dayStats"></tbody></table></div>
  </div></div></div>
  <p id="st"></p>
- <button class="ghost" id="out" hidden style="margin-top:16px">تسجيل الخروج</button>
 
  </div>
 </main>
@@ -388,7 +395,39 @@ const saveSES = () => localStorage.setItem(SK, JSON.stringify(SES));
 const elapsed = () => TM ? TM.acc + (TM.start ? Math.floor((Date.now() - TM.start) / 1000) : 0) : 0;
 const fc = s => (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 const fm = s => s < 60 ? f(s) + ' ث' : (m => m >= 60 ? f(Math.floor(m / 60)) + ' س ' + f(m % 60) + ' د' : f(m) + ' د')(Math.round(s / 60));
+// إحصائية كل سورة: الجلسة بتنحسب لكل سورة داخل الوحدة، ووقتها بيتوزع حسب عدد الآيات
+function surStats(){
+  const m = {};
+  const add = (z, u, col, sec) => {
+    const [a, b] = unitOf(z, u).whole;
+    D.sur.forEach((r, i) => {
+      const n = Math.min(b, r[1]) - Math.max(a, r[0]) + 1;
+      if(n <= 0) return;
+      const x = m[i + 1] || (m[i + 1] = {'حفظ': 0, 'مراجعة': 0, tq: 0, sec: 0});
+      x[col]++; x.sec += sec * n / (b - a + 1);
+    });
+  };
+  SES.forEach(x => add(x.size, x.unit, x.kind, x.sec));
+  S.tq.log.forEach(x => add(4, x.h, 'tq', x.sec));
+  const rows = Object.keys(m).map(Number).sort((a, b) => a - b);
+  $('surStats').innerHTML = rows.map(n => { const x = m[n]; return `<tr><td>${sn(n)}</td><td>${f(x['حفظ'])}</td><td>${f(x['مراجعة'])}</td><td>${f(x.tq)}</td><td>${fm(Math.round(x.sec))}</td></tr>`; }).join('') || '<tr><td colspan="5">لسا ما في جلسات</td></tr>';
+}
+function dayStats(){
+  const days = [...new Set([...SES.map(x => x.day), ...S.tq.log.map(x => x.day)])].sort().reverse();
+  const cell = (list, name) => {
+    if(!list.length) return '—';
+    const c = {}; list.forEach(x => { const k = name(x); c[k] = (c[k] || 0) + 1; });
+    const sec = list.reduce((a, x) => a + x.sec, 0);
+    return Object.entries(c).map(([k, n]) => k + (n > 1 ? ' ×' + f(n) : '')).join('<br>') + (sec ? `<small>${fm(sec)}</small>` : '');
+  };
+  $('dayStats').innerHTML = days.map(d => {
+    const of = k => cell(SES.filter(x => x.day === d && x.kind === k), x => unitNameOf(x.size, x.unit));
+    const label = new Date(d + 'T12:00').toLocaleDateString('ar-JO', {weekday: 'long', day: 'numeric', month: 'numeric'});
+    return `<tr><td>${label}</td><td>${of('حفظ')}</td><td>${of('مراجعة')}</td><td>${cell(S.tq.log.filter(x => x.day === d), x => 'حزب ' + f(x.h))}</td></tr>`;
+  }).join('') || '<tr><td colspan="4">لسا ما في جلسات</td></tr>';
+}
 function kindStats(){
+  surStats(); dayStats();
   const d = new Date(); d.setDate(d.getDate() - 6);
   const from = d.toLocaleDateString('en-CA'), week = SES.filter(x => x.day >= from);
   const cols = fn => ['حفظ', 'مراجعة'].map(k => `<td>${fn(k)}</td>`).join('');
@@ -642,6 +681,7 @@ function tqClock(){
   $('tqTimer').textContent = !TQT ? '▶ احسبي الوقت' : (TQT.start ? '⏸ ' : '▶ ') + fc(tqSec());
 }
 function tqRender(){
+  surStats(); dayStats();
   const q = S.tq, set = !!q.from, done = q.log.find(x => x.day === today());
   $('tqFrom').value = q.from || ''; $('tqTo').value = q.to || '';
   $('tqBtns').hidden = !set; $('tqUndo').hidden = !done;
