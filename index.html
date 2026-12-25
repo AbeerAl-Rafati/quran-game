@@ -41,6 +41,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 4px}
 .stats b{font-family:'Amiri',serif;font-size:1.6rem;display:block}
 .stats div:nth-child(1) b{color:var(--amber)}.stats div:nth-child(2) b{color:var(--sky)}.stats div:nth-child(3) b{color:var(--teal)}
+.kinds{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);text-align:center;margin-top:10px;font-size:.9rem}
+.kinds th,.kinds td{padding:8px 4px;border-bottom:1px solid var(--line)}
+.kinds th:nth-child(2){color:var(--amber)}.kinds th:nth-child(3){color:var(--sky)}
+.kinds td:first-child{color:var(--mute);text-align:start;padding-inline-start:12px}
 #st{font-size:.85rem;color:var(--mute);margin-top:6px}
 #go{width:100%;margin-top:14px;padding:14px;--acc:var(--plum)}
 #go:disabled{opacity:1;background:var(--line);color:var(--mute)}
@@ -137,6 +141,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div><b id="weekReps">٠</b>تكرار هذا الأسبوع</div>
   <div><b id="done">٠</b>وحدات مكتملة</div>
  </div>
+ <table class="kinds">
+  <thead><tr><th></th><th>الحفظ</th><th>المراجعة</th></tr></thead>
+  <tbody id="kinds"></tbody>
+ </table>
  <p id="st"></p>
  <button class="ghost" id="out" hidden style="margin-top:16px">تسجيل الخروج</button>
  </div>
@@ -285,7 +293,20 @@ const saveSES = () => localStorage.setItem(SK, JSON.stringify(SES));
 const elapsed = () => TM ? TM.acc + (TM.start ? Math.floor((Date.now() - TM.start) / 1000) : 0) : 0;
 const fc = s => (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + String(Math.floor(s % 3600 / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
 const fm = s => s < 60 ? f(s) + ' ث' : (m => m >= 60 ? f(Math.floor(m / 60)) + ' س ' + f(m % 60) + ' د' : f(m) + ' د')(Math.round(s / 60));
+function kindStats(){
+  const d = new Date(); d.setDate(d.getDate() - 6);
+  const from = d.toLocaleDateString('en-CA'), week = SES.filter(x => x.day >= from);
+  const cols = fn => ['حفظ', 'مراجعة'].map(k => `<td>${fn(k)}</td>`).join('');
+  const of = (L, k) => L.filter(x => x.kind === k);
+  const num = L => k => f(of(L, k).length);
+  const units = L => k => f(new Set(of(L, k).map(x => x.size + ':' + x.unit)).size);
+  const time = L => k => fm(of(L, k).reduce((a, x) => a + x.sec, 0));
+  $('kinds').innerHTML = [['جلسات آخر ٧ أيام', num(week)], ['وقت آخر ٧ أيام', time(week)], ['كل الجلسات', num(SES)], ['وحدات مختلفة', units(SES)], ['كل الوقت', time(SES)]]
+    .map(([t, fn]) => `<tr><td>${t}</td>${cols(fn)}</tr>`).join('');
+  $('streak').textContent = f(streak());
+}
 function tmRender(){
+  kindStats();
   const run = !!(TM && TM.start), kind = TM ? TM.kind : tmKind;
   $('tmClock').textContent = fc(elapsed());
   $('tmGo').textContent = run ? '⏸ إيقاف مؤقت' : (TM ? '▶ تابعي' : '▶ ابدئي');
@@ -399,7 +420,8 @@ function markListen(k, v){
 // ===== الواجهة =====
 function streak(){
   let d = new Date(), n = 0;
-  const ok = t => { const r = S.reps[t]; return r && r.count >= r.goal; };
+  const days = new Set(SES.map(x => x.day));
+  const ok = t => { const r = S.reps[t]; return days.has(t) || !!(r && r.count >= r.goal); };
   if(!ok(d.toLocaleDateString('en-CA'))) d.setDate(d.getDate() - 1);
   while(ok(d.toLocaleDateString('en-CA'))){ n++; d.setDate(d.getDate() - 1); }
   return n;
@@ -429,7 +451,7 @@ function render(){
   $('go').disabled = left > 0;
   $('go').textContent = left ? `باقي ${f(left)} تسميعات لإنهاء الأسبوع` : (S.unit >= nUnits() ? 'ختمتِ المصحف' : 'أنهيتُ الأسبوع، الوحدة التالية');
   let wk = 0; Object.entries(S.reps).forEach(([d, x]) => { if(d >= S.weekStart) wk += x.count; });
-  $('streak').textContent = f(streak()); $('weekReps').textContent = f(wk); $('done').textContent = f(S.done);
+  $('weekReps').textContent = f(wk); $('done').textContent = f(S.done);
   tmRender();
 }
 function bump(d){
