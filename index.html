@@ -22,14 +22,9 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px
 button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
 button.ghost{background:transparent;color:var(--acc,var(--pri));border:1px solid var(--acc,var(--pri))}
 button:disabled{opacity:.5;cursor:not-allowed}
-.ring{width:230px;height:230px;border-radius:50%;margin:8px auto;display:grid;place-items:center;background:conic-gradient(var(--amber) calc(var(--p)*1%),var(--line) 0)}
-.ring button{width:196px;height:196px;border-radius:50%;background:var(--card);color:var(--ink);display:grid;place-items:center;align-content:center;box-shadow:inset 0 0 0 2px var(--amber)}
-.ring b{font-family:'Amiri',serif;font-size:3.4rem;line-height:1}
-.ring span{color:var(--amber);font-size:.9rem}
 .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
 .chip{background:var(--card);color:var(--ink);border:1px solid var(--line)}
 .chip.on{background:var(--acc,var(--pri));color:var(--onacc);border-color:transparent}
-#goals{--acc:var(--amber)}
 .list{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--plum);border-radius:12px;overflow:hidden}
 .item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line)}
 .item:last-child{border:0}
@@ -37,10 +32,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .item.sub2{padding-inline-start:28px}
 .ck{width:26px;height:26px;border-radius:50%;border:2px solid var(--plum);background:none;padding:0;color:var(--onacc);font-size:15px;line-height:1}
 .ck.on{background:var(--plum)}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;text-align:center}
 .stats div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 4px}
 .stats b{font-family:'Amiri',serif;font-size:1.6rem;display:block}
-.stats div:nth-child(1) b{color:var(--amber)}.stats div:nth-child(2) b{color:var(--sky)}.stats div:nth-child(3) b{color:var(--teal)}
+.stats div:nth-child(1) b{color:var(--amber)}.stats div:nth-child(2) b{color:var(--teal)}
 .kinds{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);text-align:center;margin-top:10px;font-size:.9rem}
 .kinds th,.kinds td{padding:8px 4px;border-bottom:1px solid var(--line)}
 .kinds th:nth-child(2){color:var(--amber)}.kinds th:nth-child(3){color:var(--sky)}
@@ -63,7 +58,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #login{display:grid;gap:10px;margin-top:40px}
 #login input{width:100%}
 [hidden]{display:none!important}
-@media (prefers-reduced-motion:no-preference){.ring{transition:background .3s}}
 </style>
 </head>
 <body>
@@ -84,18 +78,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <label>ابدئي من: <select id="unitSel"></select></label>
  </div>
 
- <h2 data-c="amber">تكرارات اليوم</h2>
- <div class="ring" id="ring" style="--p:0"><button id="rep" aria-label="تكرار جديد"><b id="cnt">٠</b><span id="of"></span></button></div>
- <div class="row">
-  <button class="ghost" id="undo">تراجع عن تكرار</button>
-  <span>الهدف:</span>
-  <span class="row" id="goals"></span>
- </div>
- <p class="sub" id="pagesToday" style="text-align:center;margin-top:10px"></p>
-
  <h2 data-c="coral">مؤقت الحفظ والمراجعة</h2>
  <div class="player c-coral">
   <div class="row"><button class="chip on" id="tmK1" data-k="حفظ">حفظ</button><button class="chip" id="tmK2" data-k="مراجعة">مراجعة</button></div>
+  <label>على أي وحدة؟ <select id="tmUnit" style="max-width:100%"></select></label>
   <div id="tmClock" class="clock">00:00</div>
   <div class="row"><button id="tmGo">▶ ابدئي</button><button class="ghost" id="tmStop">■ أنهي وسجّلي</button></div>
   <div id="tmStats" class="sub" style="margin:0"></div>
@@ -138,7 +124,6 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <h2 data-c="teal">إنجازك</h2>
  <div class="stats">
   <div><b id="streak">٠</b>أيام متواصلة</div>
-  <div><b id="weekReps">٠</b>تكرار هذا الأسبوع</div>
   <div><b id="done">٠</b>وحدات مكتملة</div>
  </div>
  <table class="kinds">
@@ -179,10 +164,8 @@ function saveLocal(){ localStorage.setItem(LS, JSON.stringify(S)); }
 async function save(){
   saveLocal();
   if(!sb || !UID) return;
-  const t = today(), r = S.reps[t] || {count: 0, goal: S.goal};
   const a = await sb.from('quran_plan').upsert({user_id: UID, unit: S.unit, goal: S.goal, week_start: S.weekStart, listened: S.listened, done: S.done, unit_size: S.size}, {onConflict: 'user_id'});
-  const b = await sb.from('quran_reps').upsert({user_id: UID, day: t, unit: S.unit, count: r.count, goal: r.goal}, {onConflict: 'user_id,day'});
-  if(a.error || b.error) status('تعذّر الحفظ في السحابة: ' + (a.error || b.error).message);
+  if(a.error) status('تعذّر الحفظ في السحابة: ' + a.error.message);
 }
 async function pull(){
   if(!sb) return;
@@ -287,7 +270,7 @@ async function pageAyahs(n){
   return PC[n] = a;
 }
 const SK = 'quran-sessions-v1', TK = 'quran-timer-v1';
-let SES = JSON.parse(localStorage.getItem(SK) || '[]'), TM = JSON.parse(localStorage.getItem(TK) || 'null'), tmKind = 'حفظ';
+let SES = JSON.parse(localStorage.getItem(SK) || '[]'), TM = JSON.parse(localStorage.getItem(TK) || 'null'), tmKind = 'حفظ', tmPick = null;
 const saveTM = () => TM ? localStorage.setItem(TK, JSON.stringify(TM)) : localStorage.removeItem(TK);
 const saveSES = () => localStorage.setItem(SK, JSON.stringify(SES));
 const elapsed = () => TM ? TM.acc + (TM.start ? Math.floor((Date.now() - TM.start) / 1000) : 0) : 0;
@@ -305,8 +288,16 @@ function kindStats(){
     .map(([t, fn]) => `<tr><td>${t}</td>${cols(fn)}</tr>`).join('');
   $('streak').textContent = f(streak());
 }
+function tmFill(){
+  const z = TM ? TM.size : S.size, u = TM ? TM.unit : (tmPick || S.unit), el = $('tmUnit');
+  if(el.dataset.z !== String(z)){
+    el.innerHTML = ''; for(let i = 1; i <= (z ? 240 / z : 114); i++) el.add(new Option(unitNameOf(z, i), i));
+    el.dataset.z = z;
+  }
+  el.value = u; el.disabled = !!TM;
+}
 function tmRender(){
-  kindStats();
+  kindStats(); tmFill();
   const run = !!(TM && TM.start), kind = TM ? TM.kind : tmKind;
   $('tmClock').textContent = fc(elapsed());
   $('tmGo').textContent = run ? '⏸ إيقاف مؤقت' : (TM ? '▶ تابعي' : '▶ ابدئي');
@@ -314,7 +305,7 @@ function tmRender(){
   ['tmK1', 'tmK2'].forEach(id => { const b = $(id); b.classList.toggle('on', b.dataset.k === kind); b.disabled = !!TM && b.dataset.k !== kind; });
   const sum = a => a.reduce((x, y) => x + y.sec, 0), t = today();
   const by = (L, k) => sum(L.filter(x => x.kind === k));
-  const td = SES.filter(x => x.day === t), un = SES.filter(x => x.size === S.size && x.unit === S.unit);
+  const td = SES.filter(x => x.day === t), un = SES.filter(x => x.size === S.size && x.unit === (tmPick || S.unit));
   const avg = k => { const m = {}; SES.filter(x => x.size === S.size && x.kind === k).forEach(x => m[x.unit] = (m[x.unit] || 0) + x.sec); const v = Object.values(m); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
   let h = `اليوم: حفظ ${fm(by(td, 'حفظ'))} · مراجعة ${fm(by(td, 'مراجعة'))}<br>هذه الوحدة: حفظ ${fm(by(un, 'حفظ'))} · مراجعة ${fm(by(un, 'مراجعة'))}`;
   const a1 = avg('حفظ'), a2 = avg('مراجعة');
@@ -333,7 +324,7 @@ function tmRender(){
   });
 }
 function tmStart(){
-  if(!TM) TM = {kind: tmKind, unit: S.unit, size: S.size, acc: 0, start: 0};
+  if(!TM) TM = {kind: tmKind, unit: tmPick || S.unit, size: S.size, acc: 0, start: 0};
   if(!TM.start){ TM.start = Date.now(); saveTM(); wake(true); }
   tmRender();
 }
@@ -427,13 +418,8 @@ function streak(){
   return n;
 }
 function render(){
-  const t = today(), r = S.reps[t] || {count: 0, goal: S.goal}, c = r.count;
   $('title').textContent = unitName(S.unit);
   $('range').textContent = curUnit().text;
-  $('cnt').textContent = f(c); $('of').textContent = 'من ' + f(S.goal);
-  $('ring').style.setProperty('--p', Math.min(100, c / S.goal * 100));
-  $('pagesToday').textContent = `${f(c * (S.size ? S.size * 2.5 : curUnit().pg.length))} صفحة اليوم ≈ ${f((c * (S.size ? S.size * 2.5 : curUnit().pg.length) / 20).toFixed(1))} جزء`;
-  document.querySelectorAll('#goals .chip').forEach(b => b.classList.toggle('on', +b.dataset.g === S.goal));
   const l = S.listened[lk()] || {}, its = items();
   const seg = $('seg'), prev = seg.value || 'u';
   seg.innerHTML = ''; its.forEach(it => seg.add(new Option(it.t + (it.s ? ' — ' + it.s : ''), it.k)));
@@ -450,33 +436,22 @@ function render(){
   const left = its.filter(i => !l[i.k]).length;
   $('go').disabled = left > 0;
   $('go').textContent = left ? `باقي ${f(left)} تسميعات لإنهاء الأسبوع` : (S.unit >= nUnits() ? 'ختمتِ المصحف' : 'أنهيتُ الأسبوع، الوحدة التالية');
-  let wk = 0; Object.entries(S.reps).forEach(([d, x]) => { if(d >= S.weekStart) wk += x.count; });
-  $('weekReps').textContent = f(wk); $('done').textContent = f(S.done);
+  $('done').textContent = f(S.done);
   tmRender();
 }
-function bump(d){
-  const t = today(), r = S.reps[t] = S.reps[t] || {count: 0, goal: S.goal, unit: S.unit};
-  r.count = Math.max(0, r.count + d); r.goal = S.goal; r.unit = S.unit;
-  if(d > 0 && r.count === S.goal && navigator.vibrate) navigator.vibrate(200);
-  save(); render();
-}
-
 async function init(){
   try { Object.assign(S, JSON.parse(localStorage.getItem(LS) || '{}')); } catch(e){}
   try { D = await loadDivision(); } catch(e){ return status(e.message + '، تأكدي من الإنترنت وحدّثي الصفحة.'); }
   const sel = $('unitSel');
   const fillUnits = () => { sel.innerHTML = ''; for(let u = 1; u <= nUnits(); u++) sel.add(new Option(unitName(u), u)); sel.value = S.unit; };
   window.fillUnits = fillUnits; fillUnits();
+  $('tmUnit').onchange = () => { tmPick = +$('tmUnit').value; tmRender(); };
   const ss = $('sizeSel');
   ss.onchange = () => {
     const ay = S.size ? D.qs[(S.unit - 1) * S.size].p[0] : D.sur[S.unit - 1][0];
-    S.size = +ss.value;
+    S.size = +ss.value; tmPick = null;
     S.unit = S.size ? Math.floor(D.qs.findIndex(x => x.p[0] <= ay && ay <= x.p[1]) / S.size) + 1 : D.sur.findIndex(x => x[0] <= ay && ay <= x[1]) + 1; S.weekStart = today(); fillUnits(); save(); render(); refreshViewer(); };
-  sel.onchange = () => { S.unit = +sel.value; S.weekStart = today(); save(); render(); refreshViewer(); };
-  [8, 10, 12].forEach(g => { const b = document.createElement('button'); b.className = 'chip'; b.textContent = f(g); b.dataset.g = g; b.onclick = () => { S.goal = g; save(); render(); }; $('goals').appendChild(b); });
-  const o = document.createElement('input'); o.type = 'number'; o.min = 1; o.placeholder = 'آخر'; o.style.width = '70px';
-  o.onchange = () => { if(+o.value > 0){ S.goal = +o.value; save(); render(); } };
-  $('goals').appendChild(o);
+  sel.onchange = () => { S.unit = +sel.value; tmPick = null; S.weekStart = today(); save(); render(); refreshViewer(); };
   const rs = $('reciter');
   Object.entries(RECITERS).forEach(([k, v]) => rs.add(new Option(v[0], k)));
   rs.value = RECITERS[S.reciter] ? S.reciter : 'ar.husary';
@@ -502,9 +477,7 @@ async function init(){
   $('tmStop').onclick = tmStop;
   setInterval(() => { if(TM && TM.start) $('tmClock').textContent = fc(elapsed()); }, 1000);
   if(TM && TM.start) wake(true);
-  $('rep').onclick = () => bump(1);
-  $('undo').onclick = () => bump(-1);
-  $('go').onclick = () => { S.done++; if(S.unit < nUnits()) S.unit++; S.weekStart = today(); fillUnits(); save(); render(); refreshViewer(); };
+  $('go').onclick = () => { tmPick = null; S.done++; if(S.unit < nUnits()) S.unit++; S.weekStart = today(); fillUnits(); save(); render(); refreshViewer(); };
   if(sb){
     let {data: {session}} = await sb.auth.getSession();
     if(!session) session = await showLogin();
