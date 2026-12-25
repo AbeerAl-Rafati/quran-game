@@ -235,7 +235,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
  </table>
  </div><div class="c2">
  <h2 data-c="plum">حسب السورة</h2>
- <div class="scroll"><table class="kinds wide"><thead><tr><th>السورة</th><th>حفظ</th><th>مراجعة</th><th>تثبيت</th><th>الوقت</th></tr></thead><tbody id="surStats"></tbody></table></div>
+ <div class="scroll"><table class="kinds wide"><thead><tr><th>السورة</th><th>حفظ</th><th>مراجعة</th><th>تثبيت</th></tr></thead><tbody id="surStats"></tbody></table></div>
  <h2 data-c="coral">يوم بيوم</h2>
  <div class="scroll"><table class="kinds wide"><thead><tr><th>اليوم</th><th>حفظ</th><th>مراجعة</th><th>تثبيت</th></tr></thead><tbody id="dayStats"></tbody></table></div>
  </div></div></div>
@@ -408,14 +408,15 @@ function surStats(){
     D.sur.forEach((r, i) => {
       const n = Math.min(b, r[1]) - Math.max(a, r[0]) + 1;
       if(n <= 0) return;
-      const x = m[i + 1] || (m[i + 1] = {'حفظ': 0, 'مراجعة': 0, tq: 0, sec: 0});
-      x[col]++; x.sec += sec * n / (b - a + 1);
+      const x = m[i + 1] || (m[i + 1] = {'حفظ': [0, 0], 'مراجعة': [0, 0], tq: [0, 0]});
+      x[col][0]++; x[col][1] += sec * n / (b - a + 1);
     });
   };
   SES.forEach(x => add(x.size, x.unit, x.kind, x.sec));
   S.tq.log.forEach(x => add(4, x.h, 'tq', x.sec));
   const rows = Object.keys(m).map(Number).sort((a, b) => a - b);
-  $('surStats').innerHTML = rows.map(n => { const x = m[n]; return `<tr><td>${sn(n)}</td><td>${f(x['حفظ'])}</td><td>${f(x['مراجعة'])}</td><td>${f(x.tq)}</td><td>${fm(Math.round(x.sec))}</td></tr>`; }).join('') || '<tr><td colspan="5">لسا ما في جلسات</td></tr>';
+  const cell = ([n, sec]) => `<td>${n ? f(n) : '—'}${sec ? `<small>${fm(Math.round(sec))}</small>` : ''}</td>`;
+  $('surStats').innerHTML = rows.map(n => { const x = m[n]; return `<tr><td>${sn(n)}</td>${cell(x['حفظ'])}${cell(x['مراجعة'])}${cell(x.tq)}</tr>`; }).join('') || '<tr><td colspan="4">لسا ما في جلسات</td></tr>';
 }
 function dayStats(){
   const days = [...new Set([...SES.map(x => x.day), ...S.tq.log.map(x => x.day)])].sort().reverse();
