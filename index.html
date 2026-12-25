@@ -59,16 +59,22 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .tabb.on{color:var(--ink);border-bottom-color:var(--pri);font-weight:700}
 #hdr .chip{font-size:.8rem;padding:6px 8px}
 .tab[hidden]{display:none}
-/* الشاشات الواسعة: أعمدة على عرض الصفحة. الموبايل عمود واحد */
+/* الشاشات الواسعة: المحتوى بالنص. الموبايل عمود واحد */
 @media (min-width:800px){
- main{max-width:none;padding-inline:24px}
+ main{max-width:1320px;padding-inline:24px}
  #login{max-width:420px;margin-inline:auto}
- .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);column-gap:24px;align-items:start}
+ .hzgrid{display:grid;grid-template-columns:290px minmax(0,1fr);grid-template-areas:"timer head" "timer main" "check main";grid-template-rows:auto auto 1fr;column-gap:24px;align-items:start}
+ .a-head{grid-area:head;text-align:center}.a-head .row{justify-content:center!important}
+ .a-timer{grid-area:timer}.a-main{grid-area:main;min-width:0}.a-check{grid-area:check}
+ .cols{display:grid;grid-template-columns:minmax(0,640px);justify-content:center;column-gap:24px;align-items:start}
  .cols>div{min-width:0}
- .tqcols:not(:has(#viewer:not([hidden]))){grid-template-columns:minmax(0,1fr)}
- .stcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .tqcols:has(#viewer:not([hidden])){grid-template-columns:340px minmax(0,1fr)}
+ .stcols{grid-template-columns:repeat(2,minmax(0,440px))}
  .mushaf{max-height:none}
  #vscroll{max-height:75vh}
+}
+@media (min-width:1100px){
+ .hzgrid{grid-template-columns:290px minmax(0,1fr) 290px;grid-template-areas:"timer head check" "timer main check";grid-template-rows:auto 1fr}
 }
 #viewer{scroll-margin-top:70px}
 #st{font-size:.85rem;color:var(--mute);margin-top:6px}
@@ -115,7 +121,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </nav>
   <button class="chip" id="theme">وضع ليلي</button>
  </header>
- <div class="tab" id="tab-hz"><div class="cols"><div class="c1">
+ <div class="tab" id="tab-hz"><div class="hzgrid">
+ <div class="a-head">
  <h1 id="title">حفظ ربعًا ربعًا</h1>
  <p class="sub" id="range"></p>
  <div class="row" style="justify-content:flex-start">
@@ -123,6 +130,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <label>الوحدة: <select id="unitSel"></select></label>
  </div>
 
+ </div>
+ <div class="a-timer">
  <h2 data-c="coral">مؤقت الحفظ الجديد ومراجعته</h2>
  <div class="player c-coral">
   <div class="row"><button class="chip on" id="tmK1" data-k="حفظ">حفظ</button><button class="chip" id="tmK2" data-k="مراجعة">مراجعة</button></div>
@@ -133,6 +142,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <details class="log"><summary>سجل الجلسات</summary><div id="tmList"></div></details>
  </div>
 
+ </div>
+ <div class="a-main">
  <h2 data-c="sky">استماع</h2>
  <div class="player c-sky">
   <select id="seg" aria-label="المقطع"></select>
@@ -147,7 +158,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </div>
  </div>
 
- </div><div class="c2" id="hzSlot">
+ <div id="hzSlot">
  <section id="viewer" class="player c-plum" hidden>
   <div class="row" style="justify-content:space-between"><b id="vt"></b><button class="ghost" id="vx">إغلاق</button></div>
   <div class="row" style="justify-content:flex-start">
@@ -171,12 +182,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </div>
  </section>
 
+ </div>
+ </div>
+ <div class="a-check">
  <h2 data-c="plum">تسميع هذا الأسبوع</h2>
  <p class="sub">دائرة ✓ = سمّعتِ بنفسك، بغض النظر عن الاستماع.</p>
  <div class="list" id="listen" style="margin-top:10px"></div>
  <button id="go"></button>
 
- </div></div></div>
+  </div>
+ </div></div>
  <div class="tab" id="tab-tq" hidden><div class="cols tqcols"><div class="c1">
  <h2 data-c="teal">تثبيت (ورد اليوم)</h2>
  <div class="player tq">
