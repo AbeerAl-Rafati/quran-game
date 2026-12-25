@@ -75,13 +75,13 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <p class="sub" id="range"></p>
  <div class="row" style="justify-content:flex-start">
   <label>حجم الوحدة: <select id="sizeSel"><option value="0">سورة سورة</option><option value="1">ثمن (٢٫٥ صفحة)</option><option value="2">ربع جزء (٥ صفحات)</option><option value="4">حزب (١٠ صفحات)</option><option value="8">جزء (٢٠ صفحة)</option></select></label>
-  <label>ابدئي من: <select id="unitSel"></select></label>
+  <label>الوحدة: <select id="unitSel"></select></label>
  </div>
 
  <h2 data-c="coral">مؤقت الحفظ والمراجعة</h2>
  <div class="player c-coral">
   <div class="row"><button class="chip on" id="tmK1" data-k="حفظ">حفظ</button><button class="chip" id="tmK2" data-k="مراجعة">مراجعة</button></div>
-  <label>على أي وحدة؟ <select id="tmUnit" style="max-width:100%"></select></label>
+  <div id="tmFor" class="sub" style="margin:0;text-align:center"></div>
   <div id="tmClock" class="clock">00:00</div>
   <div class="row"><button id="tmGo">▶ ابدئي</button><button class="ghost" id="tmStop">■ أنهي وسجّلي</button></div>
   <div id="tmStats" class="sub" style="margin:0"></div>
@@ -270,7 +270,7 @@ async function pageAyahs(n){
   return PC[n] = a;
 }
 const SK = 'quran-sessions-v1', TK = 'quran-timer-v1';
-let SES = JSON.parse(localStorage.getItem(SK) || '[]'), TM = JSON.parse(localStorage.getItem(TK) || 'null'), tmKind = 'حفظ', tmPick = null;
+let SES = JSON.parse(localStorage.getItem(SK) || '[]'), TM = JSON.parse(localStorage.getItem(TK) || 'null'), tmKind = 'حفظ';
 const saveTM = () => TM ? localStorage.setItem(TK, JSON.stringify(TM)) : localStorage.removeItem(TK);
 const saveSES = () => localStorage.setItem(SK, JSON.stringify(SES));
 const elapsed = () => TM ? TM.acc + (TM.start ? Math.floor((Date.now() - TM.start) / 1000) : 0) : 0;
@@ -288,16 +288,9 @@ function kindStats(){
     .map(([t, fn]) => `<tr><td>${t}</td>${cols(fn)}</tr>`).join('');
   $('streak').textContent = f(streak());
 }
-function tmFill(){
-  const z = TM ? TM.size : S.size, u = TM ? TM.unit : (tmPick || S.unit), el = $('tmUnit');
-  if(el.dataset.z !== String(z)){
-    el.innerHTML = ''; for(let i = 1; i <= (z ? 240 / z : 114); i++) el.add(new Option(unitNameOf(z, i), i));
-    el.dataset.z = z;
-  }
-  el.value = u; el.disabled = !!TM;
-}
 function tmRender(){
-  kindStats(); tmFill();
+  kindStats();
+  $('tmFor').textContent = 'بتنسجل على: ' + (TM ? unitNameOf(TM.size, TM.unit) : unitName(S.unit));
   const run = !!(TM && TM.start), kind = TM ? TM.kind : tmKind;
   $('tmClock').textContent = fc(elapsed());
   $('tmGo').textContent = run ? '⏸ إيقاف مؤقت' : (TM ? '▶ تابعي' : '▶ ابدئي');
@@ -305,7 +298,7 @@ function tmRender(){
   ['tmK1', 'tmK2'].forEach(id => { const b = $(id); b.classList.toggle('on', b.dataset.k === kind); b.disabled = !!TM && b.dataset.k !== kind; });
   const sum = a => a.reduce((x, y) => x + y.sec, 0), t = today();
   const by = (L, k) => sum(L.filter(x => x.kind === k));
-  const td = SES.filter(x => x.day === t), un = SES.filter(x => x.size === S.size && x.unit === (tmPick || S.unit));
+  const td = SES.filter(x => x.day === t), un = SES.filter(x => x.size === S.size && x.unit === S.unit);
   const avg = k => { const m = {}; SES.filter(x => x.size === S.size && x.kind === k).forEach(x => m[x.unit] = (m[x.unit] || 0) + x.sec); const v = Object.values(m); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
   let h = `اليوم: حفظ ${fm(by(td, 'حفظ'))} · مراجعة ${fm(by(td, 'مراجعة'))}<br>هذه الوحدة: حفظ ${fm(by(un, 'حفظ'))} · مراجعة ${fm(by(un, 'مراجعة'))}`;
   const a1 = avg('حفظ'), a2 = avg('مراجعة');
@@ -324,7 +317,7 @@ function tmRender(){
   });
 }
 function tmStart(){
-  if(!TM) TM = {kind: tmKind, unit: tmPick || S.unit, size: S.size, acc: 0, start: 0};
+  if(!TM) TM = {kind: tmKind, unit: S.unit, size: S.size, acc: 0, start: 0};
   if(!TM.start){ TM.start = Date.now(); saveTM(); wake(true); }
   tmRender();
 }
@@ -445,13 +438,12 @@ async function init(){
   const sel = $('unitSel');
   const fillUnits = () => { sel.innerHTML = ''; for(let u = 1; u <= nUnits(); u++) sel.add(new Option(unitName(u), u)); sel.value = S.unit; };
   window.fillUnits = fillUnits; fillUnits();
-  $('tmUnit').onchange = () => { tmPick = +$('tmUnit').value; tmRender(); };
   const ss = $('sizeSel');
   ss.onchange = () => {
     const ay = S.size ? D.qs[(S.unit - 1) * S.size].p[0] : D.sur[S.unit - 1][0];
-    S.size = +ss.value; tmPick = null;
+    S.size = +ss.value;
     S.unit = S.size ? Math.floor(D.qs.findIndex(x => x.p[0] <= ay && ay <= x.p[1]) / S.size) + 1 : D.sur.findIndex(x => x[0] <= ay && ay <= x[1]) + 1; S.weekStart = today(); fillUnits(); save(); render(); refreshViewer(); };
-  sel.onchange = () => { S.unit = +sel.value; tmPick = null; S.weekStart = today(); save(); render(); refreshViewer(); };
+  sel.onchange = () => { S.unit = +sel.value; S.weekStart = today(); save(); render(); refreshViewer(); };
   const rs = $('reciter');
   Object.entries(RECITERS).forEach(([k, v]) => rs.add(new Option(v[0], k)));
   rs.value = RECITERS[S.reciter] ? S.reciter : 'ar.husary';
@@ -477,7 +469,7 @@ async function init(){
   $('tmStop').onclick = tmStop;
   setInterval(() => { if(TM && TM.start) $('tmClock').textContent = fc(elapsed()); }, 1000);
   if(TM && TM.start) wake(true);
-  $('go').onclick = () => { tmPick = null; S.done++; if(S.unit < nUnits()) S.unit++; S.weekStart = today(); fillUnits(); save(); render(); refreshViewer(); };
+  $('go').onclick = () => { S.done++; if(S.unit < nUnits()) S.unit++; S.weekStart = today(); fillUnits(); save(); render(); refreshViewer(); };
   if(sb){
     let {data: {session}} = await sb.auth.getSession();
     if(!session) session = await showLogin();
