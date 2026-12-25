@@ -53,18 +53,24 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #fl small{display:block;font-size:.7rem;color:var(--mute);line-height:1.2}
 #fl b{font-size:1.15rem;font-variant-numeric:tabular-nums;line-height:1.2}
 #fl button{min-width:40px;height:40px;padding:0;border-radius:50%}
-/* الشاشات الواسعة: أعمدة على عرض الصفحة كلها. الموبايل بيضل عمود واحد */
+#hdr{position:sticky;top:0;z-index:20;background:var(--bg);display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:8px}
+#hdr nav{display:flex;gap:4px;flex:1;min-width:0}
+.tabb{flex:1;max-width:180px;background:transparent;color:var(--mute);border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 4px;white-space:nowrap}
+.tabb.on{color:var(--ink);border-bottom-color:var(--pri);font-weight:700}
+#hdr .chip{font-size:.8rem;padding:6px 8px}
+.tab[hidden]{display:none}
+/* الشاشات الواسعة: أعمدة على عرض الصفحة. الموبايل عمود واحد */
 @media (min-width:800px){
  main{max-width:none;padding-inline:24px}
  #login{max-width:420px;margin-inline:auto}
- .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);grid-template-areas:"a b" "a c";grid-template-rows:auto 1fr;column-gap:24px;align-items:start}
- .c1{grid-area:a;min-width:0}.c2{grid-area:b;min-width:0}.c3{grid-area:c;min-width:0}
-}
-@media (min-width:1200px){
- .cols{grid-template-columns:minmax(0,1fr) minmax(0,1.8fr) minmax(0,1fr);grid-template-areas:"a b c";grid-template-rows:auto}
+ .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);column-gap:24px;align-items:start}
+ .cols>div{min-width:0}
+ .tqcols:not(:has(#viewer:not([hidden]))){grid-template-columns:minmax(0,1fr)}
+ .stcols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .mushaf{max-height:none}
- #vscroll{max-height:78vh}
+ #vscroll{max-height:75vh}
 }
+#viewer{scroll-margin-top:70px}
 #st{font-size:.85rem;color:var(--mute);margin-top:6px}
 #go{width:100%;margin-top:14px;padding:14px;--acc:var(--plum)}
 #go:disabled{opacity:1;background:var(--line);color:var(--mute)}
@@ -101,24 +107,15 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <p id="lerr" style="color:var(--coral)"></p>
  </section>
  <div id="app">
- <div class="row" style="justify-content:flex-end"><button class="chip" id="theme">وضع ليلي</button></div>
- <div class="cols"><div class="c1">
- <h2 data-c="teal">تثبيت (ورد اليوم)</h2>
- <div class="player tq">
-  <div class="row" style="justify-content:flex-start">
-   <label>محفوظي من: <select id="tqFrom"></select></label>
-   <label>إلى: <select id="tqTo"></select></label>
-  </div>
-  <div id="tqNow" style="text-align:center"></div>
-  <div class="row" id="tqBtns">
-   <button class="ghost" id="tqView">عرض</button>
-   <button class="ghost" id="tqTimer">▶ احسبي الوقت</button>
-   <button id="tqDone">✓ ثبّته</button>
-  </div>
-  <div class="row"><button class="ghost view" id="tqUndo" hidden>تراجع</button></div>
- </div>
-
- <h2>حفظ جديد</h2>
+ <header id="hdr">
+  <nav role="tablist">
+   <button class="tabb" data-tab="hz">حفظ جديد</button>
+   <button class="tabb" data-tab="tq">تثبيت</button>
+   <button class="tabb" data-tab="st">الإحصائيات</button>
+  </nav>
+  <button class="chip" id="theme">وضع ليلي</button>
+ </header>
+ <div class="tab" id="tab-hz"><div class="cols"><div class="c1">
  <h1 id="title">حفظ ربعًا ربعًا</h1>
  <p class="sub" id="range"></p>
  <div class="row" style="justify-content:flex-start">
@@ -150,7 +147,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   </div>
  </div>
 
- </div><div class="c2">
+ </div><div class="c2" id="hzSlot">
  <section id="viewer" class="player c-plum" hidden>
   <div class="row" style="justify-content:space-between"><b id="vt"></b><button class="ghost" id="vx">إغلاق</button></div>
   <div class="row" style="justify-content:flex-start">
@@ -179,7 +176,25 @@ button:disabled{opacity:.5;cursor:not-allowed}
  <div class="list" id="listen" style="margin-top:10px"></div>
  <button id="go"></button>
 
- </div><div class="c3">
+ </div></div></div>
+ <div class="tab" id="tab-tq" hidden><div class="cols tqcols"><div class="c1">
+ <h2 data-c="teal">تثبيت (ورد اليوم)</h2>
+ <div class="player tq">
+  <div class="row" style="justify-content:flex-start">
+   <label>محفوظي من: <select id="tqFrom"></select></label>
+   <label>إلى: <select id="tqTo"></select></label>
+  </div>
+  <div id="tqNow" style="text-align:center"></div>
+  <div class="row" id="tqBtns">
+   <button class="ghost" id="tqView">عرض</button>
+   <button class="ghost" id="tqTimer">▶ احسبي الوقت</button>
+   <button id="tqDone">✓ ثبّته</button>
+  </div>
+  <div class="row"><button class="ghost view" id="tqUndo" hidden>تراجع</button></div>
+ </div>
+
+ </div><div class="c2" id="tqSlot"></div></div></div>
+ <div class="tab" id="tab-st" hidden><div class="cols stcols"><div class="c1">
  <h2 data-c="teal">إنجازك</h2>
  <div class="stats">
   <div><b id="streak">٠</b>أيام متواصلة</div>
@@ -189,14 +204,16 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <b>إنجاز التثبيت</b>
   <div class="tqStats" id="tqStats"></div>
  </div>
+ </div><div class="c2">
  <p class="sub" style="margin:14px 0 0">إنجاز الحفظ الجديد</p>
  <table class="kinds">
   <thead><tr><th></th><th>الحفظ</th><th>المراجعة</th></tr></thead>
   <tbody id="kinds"></tbody>
  </table>
+ </div></div></div>
  <p id="st"></p>
  <button class="ghost" id="out" hidden style="margin-top:16px">تسجيل الخروج</button>
- </div></div>
+
  </div>
 </main>
 <div id="fl" hidden>
@@ -544,12 +561,21 @@ function flInit(){
   setInterval(flRender, 500);
   flRender();
 }
+function showTab(t){
+  if(!$('tab-' + t)) t = 'hz';
+  document.querySelectorAll('.tab').forEach(x => x.hidden = x.id !== 'tab-' + t);
+  document.querySelectorAll('.tabb').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+  try { localStorage.setItem('quran-tab', t); } catch(e){}
+}
 async function openViewer(it, keep, blur){
   if(!it.nav) it = {...it, nav: inferNav(it)};
   lastIt = it; updateNav();
+  const tab = it.nav.type === 'hz' ? 'tq' : 'hz', slot = $(tab + 'Slot');
+  if($('viewer').parentNode !== slot) slot.prepend($('viewer'));
+  if(!keep) showTab(tab);
   const v = $('viewer'), vb = $('vb');
   v.hidden = false; wake(true); $('vt').textContent = it.t + (it.s ? ' — ' + it.s : ''); vb.classList.toggle('blur', !!blur); $('vscroll').scrollTop = 0; inkShow(it);
-  vb.textContent = 'جارٍ التحميل...'; if(!keep) v.scrollIntoView({behavior: 'smooth', block: 'start'});
+  vb.textContent = 'جارٍ التحميل...'; if(!keep) v.scrollIntoView({behavior: 'smooth', block: 'nearest'});
   const pages = Object.entries(D.pages).filter(([, r]) => r[0] <= it.r[1] && r[1] >= it.r[0]).map(x => +x[0]).sort((a, b) => a - b);
   if(S.src === 'img' && sb){
     const paths = pages.map(g => String(g).padStart(3, '0') + '.webp');
@@ -697,6 +723,9 @@ async function init(){
   sel.onchange = () => { S.unit = +sel.value; S.weekStart = today(); save(); render(); refreshViewer(); };
   tqInit();
   inkInit();
+  document.querySelectorAll('.tabb').forEach(b => b.onclick = () => { showTab(b.dataset.tab); scrollTo(0, 0); });
+  let t0 = 'hz'; try { t0 = localStorage.getItem('quran-tab') || 'hz'; } catch(e){}
+  showTab(t0);
   flInit();
   const rs = $('reciter');
   Object.entries(RECITERS).forEach(([k, v]) => rs.add(new Option(v[0], k)));
