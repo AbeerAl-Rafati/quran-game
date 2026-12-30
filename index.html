@@ -112,6 +112,40 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #login{display:grid;gap:10px;margin-top:40px}
 #login input{width:100%}
 [hidden]{display:none!important}
+/* ===== تصميم هادئ: لون أساسي واحد، ورق فاتح محايد، صناديق أقل ===== */
+:root{--bg:#f5f5f1;--card:#fdfdfb;--line:#e2e4dd;--ink:#252b28;--mute:#646d68;--pri:#2f6652;--amber:#2f6652;--coral:#2f6652;--sky:#2f6652;--plum:#2f6652;--teal:#2f6652;--onacc:#fff}
+:root[data-theme=dark]{--bg:#151917;--card:#1c211f;--line:#2e3633;--ink:#dfe4e1;--mute:#98a39e;--pri:#85bda7;--amber:#85bda7;--coral:#85bda7;--sky:#85bda7;--plum:#85bda7;--teal:#85bda7;--onacc:#12201a}
+h2{font-size:.9rem;font-weight:600;color:var(--mute);margin:32px 4px 8px}
+h2::before{display:none}
+h1{font-size:2rem;font-weight:700}
+.sub{color:var(--mute);font-size:.9rem}
+.player,.list{border-top-width:1px;border-top-color:var(--line);border-radius:14px}
+.player{padding:16px;gap:12px}
+.tq{border-top-width:1px}
+button{border-radius:9px}
+button.ghost{border-color:var(--line);color:var(--pri)}
+.chip.on{background:color-mix(in srgb,var(--pri) 13%,transparent);color:var(--pri);border-color:var(--pri)}
+.clock{font-size:2.6rem;color:var(--ink)}
+.a-head{padding:12px 0 4px;text-align:center}
+.a-head .row{justify-content:center!important}
+.a-head .sub{margin-bottom:12px}
+.a-head label{font-size:.85rem;color:var(--mute)}
+#tmStats{font-size:.8rem;text-align:center}
+.log summary,.more summary{cursor:pointer;color:var(--mute);font-size:.85rem}
+.more .row{margin-top:8px}
+.item{padding:12px}
+.ck{border-width:1.5px}
+.view{border-color:transparent!important}
+#go{border-radius:12px}
+.mushaf{line-height:2.7}
+.tqCard{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.tqStats b{color:var(--pri)}
+#fl,#fl.tq{border:1px solid var(--line);box-shadow:0 2px 10px rgba(0,0,0,.12)}
+#fl button{min-width:36px;height:36px}
+@media (min-width:800px){
+ .hzgrid{max-width:1040px;margin-inline:auto;grid-template-columns:minmax(0,1fr) 300px;grid-template-areas:"head head" "main timer" "main check";grid-template-rows:auto auto 1fr;column-gap:32px}
+ .a-main>h2:first-child,.a-timer>h2:first-child{margin-top:12px}
+}
 </style>
 </head>
 <body>
@@ -163,10 +197,12 @@ button:disabled{opacity:.5;cursor:not-allowed}
    <button class="ghost" id="pv">عرض النص</button>
    <label><input type="checkbox" id="loop"> كرّري المقطع</label>
   </div>
+  <details class="more"><summary>القارئ والسرعة</summary>
   <div class="row" style="justify-content:flex-start">
    <label>القارئ: <select id="reciter"></select></label>
    <label>السرعة: <select id="speed"></select></label>
   </div>
+  </details>
  </div>
 
  <div id="hzSlot">
